@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>실시간 농산물 경락가 검색</title>
+  <style>
+    :root {
+      --bg: #f6f8f5;
+      --card: #ffffff;
+      --text: #1b241d;
+      --muted: #5d6b60;
+      --primary: #1f7a4c;
+      --primary-soft: #e7f4ed;
+      --accent: #d97706;
+      --border: #dfe6e0;
+      --radius: 14px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    .wrap {
+      max-width: 860px;
+      margin: 0 auto;
+      padding: 16px 14px 48px;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    h1 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+    .sub {
+      margin: 4px 0 0;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .badge {
+      font-size: 12px;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: var(--primary-soft);
+      color: var(--primary);
+      white-space: nowrap;
+    }
+    .badge.demo {
+      background: #fef3c7;
+      color: #92400e;
+    }
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      margin-bottom: 12px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+    }
+    .search-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    input, select, button {
+      font: inherit;
+    }
+    .input {
+      width: 100%;
+      padding: 11px 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 15px;
+      background: #fff;
+    }
+    .input:focus {
+      outline: 2px solid var(--primary);
+      border-color: var(--primary);
+    }
+    .btn {
+      border: 0;
+      border-radius: 10px;
+      padding: 11px 16px;
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+      background: var(--primary);
+      color: #fff;
+      white-space: nowrap;
+    }
+    .btn.secondary {
+      background: #eef2ee;
+      color: var(--text);
+    }
+    .filters {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .chip {
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      border-radius: 999px;
+      padding: 6px 11px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .chip.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+      font-weight: 700;
+    }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .stat-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px;
+    }
+    .stat-label {
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .stat-val {
+      font-size: 18px;
+      font-weight: 800;
+    }
+    .stat-note {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+    .table-wrap {
+      overflow-x: auto;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th, td {
+      padding: 9px 8px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      white-space: nowrap;
+    }
+    th {
+      color: var(--muted);
+      font-weight: 700;
+      font-size: 12px;
+      background: #fafbf9;
+    }
+    td.num, th.num {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+    .price {
+      font-weight: 800;
+      color: var(--primary);
+    }
+    .empty {
+      text-align: center;
+      padding: 28px 12px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #1b241d;
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      display: none;
+      z-index: 50;
+    }
+    @media (max-width: 640px) {
+      .filters { grid-template-columns: 1fr; }
+      .stats { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>🥬 실시간 농산물 경락가 검색</h1>
+        <p class="sub" id="subtitle">전국 공영도매시장 경락 시세를 품목·시장·산지별로 바로 확인하세요.</p>
+      </div>
+      <span class="badge demo" id="modeBadge">샘플 데이터</span>
+    </header>
+
+    <section class="panel">
+      <div class="search-row">
+        <input id="itemInput" class="input" type="text" placeholder="품목명 입력 (예: 쥬키니호박, 딸기, 애호박)" value="쥬키니호박" />
+        <button id="searchBtn" class="btn" type="button">검색</button>
+      </div>
+      <div class="filters">
+        <input id="dateInput" class="input" type="date" />
+        <select id="marketSelect" class="input">
+          <option value="">전체 도매시장</option>
+          <option value="110001">서울가락</option>
+          <option value="380101">울산</option>
+          <option value="210001">부산엄궁</option>
+          <option value="210009">부산반여</option>
+          <option value="250001">대전오정</option>
+          <option value="240001">광주각화</option>
+        </select>
+        <input id="originInput" class="input" type="text" placeholder="산지 필터 (예: 논산)" />
+      </div>
+      <div class="chips" id="quickChips">
+        <button class="chip active" data-item="쥬키니호박">쥬키니호박</button>
+        <button class="chip" data-item="애호박">애호박</button>
+        <button class="chip" data-item="딸기">딸기</button>
+        <button class="chip" data-item="토마토">토마토</button>
+        <button class="chip" data-item="오이">오이</button>
+        <button class="chip" data-item="배추">배추</button>
+        <button class="chip" data-item="사과">사과</button>
+      </div>
+    </section>
+
+    <section class="stats">
+      <div class="stat-card">
+        <div class="stat-label">평균 경락가</div>
+        <div class="stat-val" id="avgPrice">-</div>
+        <div class="stat-note" id="avgNote">선택 조건 기준</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">최고 낙찰가</div>
+        <div class="stat-val" id="maxPrice">-</div>
+        <div class="stat-note" id="maxNote">-</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">조회 건수 / 물량</div>
+        <div class="stat-val" id="totalQty">-</div>
+        <div class="stat-note" id="qtyNote">-</div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="toolbar">
+        <strong id="resultTitle">경락 내역</strong>
+        <button id="copyBtn" class="btn secondary" type="button">카톡·밴드용 요약 복사</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>경락시각</th>
+              <th>시장</th>
+              <th>법인</th>
+              <th>품목</th>
+              <th>산지</th>
+              <th>규격</th>
+              <th class="num">물량</th>
+              <th class="num">경락가</th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <div class="toast" id="toast">복사되었습니다</div>
+
+  <script>
+    const SAMPLE_DATA = [
+      { sbidtime: "2026-11-27 06:18", whsalcd: "380101", whsalname: "울산", cmpname: "울산원협", smallname: "쥬키니호박", sanname: "경상남도 진주시", std: "10kg 상자", qty: 18, cost: 34350 },
+      { sbidtime: "2026-11-27 05:52", whsalcd: "210001", whsalname: "부산엄궁", cmpname: "부산청과", smallname: "쥬키니호박", sanname: "충청남도 논산시", std: "10kg 상자", qty: 24, cost: 32000 },
+      { sbidtime: "2026-11-27 05:40", whsalcd: "210009", whsalname: "부산반여", cmpname: "농협반여", smallname: "쥬키니호박", sanname: "경상남도 진주시", std: "10kg 상자", qty: 15, cost: 31750 },
+      { sbidtime: "2026-11-27 04:55", whsalcd: "110001", whsalname: "서울가락", cmpname: "한국청과(주)", smallname: "쥬키니호박", sanname: "충청남도 논산시", std: "10kg 상자(특)", qty: 32, cost: 35900 },
+      { sbidtime: "2026-11-27 04:48", whsalcd: "110001", whsalname: "서울가락", cmpname: "서울청과(주)", smallname: "쥬키니호박", sanname: "충청남도 논산시", std: "10kg 상자(상)", qty: 45, cost: 31900 },
+      { sbidtime: "2026-11-27 04:41", whsalcd: "110001", whsalname: "서울가락", cmpname: "중앙청과", smallname: "쥬키니호박", sanname: "경기도 평택시", std: "10kg 상자(중)", qty: 28, cost: 27300 },
+      { sbidtime: "2026-11-27 05:12", whsalcd: "110001", whsalname: "서울가락", cmpname: "동화청과(주)", smallname: "딸기(설향)", sanname: "충청남도 논산시", std: "2kg 상자(특)", qty: 40, cost: 38500 },
+      { sbidtime: "2026-11-27 05:05", whsalcd: "250001", whsalname: "대전오정", cmpname: "대전원협", smallname: "딸기(설향)", sanname: "충청남도 논산시", std: "2kg 상자(상)", qty: 26, cost: 34200 },
+      { sbidtime: "2026-11-27 04:30", whsalcd: "110001", whsalname: "서울가락", cmpname: "서울청과(주)", smallname: "애호박", sanname: "충청남도 부여군", std: "20개 상자", qty: 50, cost: 24500 }
+    ];
+
+    const dateInput = document.getElementById("dateInput");
+    const itemInput = document.getElementById("itemInput");
+    const marketSelect = document.getElementById("marketSelect");
+    const originInput = document.getElementById("originInput");
+    const tbody = document.getElementById("tbody");
+    const modeBadge = document.getElementById("modeBadge");
+
+    const today = new Date();
+    dateInput.value = today.toISOString().slice(0, 10);
+
+    let lastRows = [];
+
+    function fmt(n) {
+      return Number(n || 0).toLocaleString("ko-KR");
+    }
+
+    async function loadPrices() {
+      const item = itemInput.value.trim();
+      const market = marketSelect.value;
+      const origin = originInput.value.trim();
+      const date = dateInput.value.replace(/-/g, "");
+
+      let rows = [];
+      let isLive = false;
+
+      try {
+        const params = new URLSearchParams({ date, market, item, origin });
+        const res = await fetch(`/api/auction?${params.toString()}`);
+        if (res.ok) {
+          const json = await res.json();
+          if (json && Array.isArray(json.rows)) {
+            rows = json.rows;
+            isLive = !json.demo;
+          }
+        }
+      } catch (_) {}
+
+      if (!rows.length && !isLive) {
+        rows = SAMPLE_DATA.filter((r) => {
+          const okItem = !item || r.smallname.includes(item);
+          const okMarket = !market || r.whsalcd === market;
+          const okOrigin = !origin || r.sanname.includes(origin);
+          return okItem && okMarket && okOrigin;
+        });
+      }
+
+      modeBadge.textContent = isLive ? "실시간 연동" : "샘플 데이터";
+      modeBadge.classList.toggle("demo", !isLive);
+      render(rows, item);
+    }
+
+    function render(rows, item) {
+      lastRows = rows;
+      document.getElementById("resultTitle").textContent = `${item || "전체"} 경락 내역 (${rows.length}건)`;
+
+      if (!rows.length) {
+        tbody.innerHTML = `<tr><td colspan="8" class="empty">조건에 맞는 경락 내역이 없습니다.</td></tr>`;
+        document.getElementById("avgPrice").textContent = "-";
+        document.getElementById("maxPrice").textContent = "-";
+        document.getElementById("totalQty").textContent = "0건";
+        document.getElementById("maxNote").textContent = "-";
+        document.getElementById("qtyNote").textContent = "-";
+        return;
+      }
+
+      const avg = Math.round(rows.reduce((s, r) => s + Number(r.cost || 0), 0) / rows.length);
+      const maxRow = rows.reduce((a, b) => (Number(b.cost) > Number(a.cost) ? b : a), rows[0]);
+      const qtySum = rows.reduce((s, r) => s + Number(r.qty || 0), 0);
+
+      document.getElementById("avgPrice").textContent = `${fmt(avg)}원`;
+      document.getElementById("maxPrice").textContent = `${fmt(maxRow.cost)}원`;
+      document.getElementById("maxNote").textContent = `${maxRow.whsalname} · ${maxRow.std}`;
+      document.getElementById("totalQty").textContent = `${rows.length}건`;
+      document.getElementById("qtyNote").textContent = `총 ${fmt(qtySum)}상자`;
+
+      tbody.innerHTML = rows
+        .map(
+          (r) => `
+          <tr>
+            <td>${(r.sbidtime || "").slice(11, 16) || r.sbidtime}</td>
+            <td>${r.whsalname}</td>
+            <td>${r.cmpname}</td>
+            <td>${r.smallname}</td>
+            <td>${r.sanname}</td>
+            <td>${r.std}</td>
+            <td class="num">${fmt(r.qty)}</td>
+            <td class="num price">${fmt(r.cost)}원</td>
+          </tr>`
+        )
+        .join("");
+    }
+
+    document.getElementById("searchBtn").addEventListener("click", loadPrices);
+    itemInput.addEventListener("keydown", (e) => { if (e.key === "Enter") loadPrices(); });
+    marketSelect.addEventListener("change", loadPrices);
+    dateInput.addEventListener("change", loadPrices);
+    originInput.addEventListener("input", loadPrices);
+
+    document.getElementById("quickChips").addEventListener("click", (e) => {
+      const btn = e.target.closest(".chip");
+      if (!btn) return;
+      document.querySelectorAll(".chip").forEach((c) => c.classList.remove("active"));
+      btn.classList.add("active");
+      itemInput.value = btn.dataset.item;
+      loadPrices();
+    });
+
+    document.getElementById("copyBtn").addEventListener("click", async () => {
+      if (!lastRows.length) return;
+      const item = itemInput.value.trim() || "전체";
+      const avg = Math.round(lastRows.reduce((s, r) => s + Number(r.cost || 0), 0) / lastRows.length);
+      const maxRow = lastRows.reduce((a, b) => (Number(b.cost) > Number(a.cost) ? b : a), lastRows[0]);
+      const text = `[${dateInput.value} ${item} 경락가 요약]\n· 평균: ${fmt(avg)}원\n· 최고: ${fmt(maxRow.cost)}원 (${maxRow.whsalname} · ${maxRow.std})\n· 조회: ${lastRows.length}건`;
+      try {
+        await navigator.clipboard.writeText(text);
+        const t = document.getElementById("toast");
+        t.style.display = "block";
+        setTimeout(() => (t.style.display = "none"), 1800);
+      } catch (_) {}
+    });
+
+    loadPrices();
+  </script>
+</body>
+</html>

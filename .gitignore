@@ -1,0 +1,10 @@
+# 환경변수 (.env에 MAFRA_API_KEY 등 비밀 키가 들어갑니다)
+.env
+.env.*
+
+# 의존성/배포 산출물
+node_modules/
+.vercel/
+
+# OS
+.DS_Store
