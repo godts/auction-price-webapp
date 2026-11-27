@@ -1,21 +1,28 @@
 // Serverless proxy for Korean wholesale agricultural auction prices
 // Works on Vercel (/api/auction) or Cloudflare Pages Functions / Node.js
 // Requires env.DATA_GO_KR_SERVICE_KEY (or MAFRA_API_KEY) from data.go.kr (15141808 / 15141810)
+//
+// 품목 조회 방식 (2026-11-27 수정)
+// ------------------------------------------------------------------
+// 원천 API의 대분류 코드(gds_mclsf_cd)는 품목별로 유일하지 않습니다.
+// 예를 들어 무·오이·배추·양파가 모두 01로 내려오고, 딸기는 04, 시금치는 08입니다.
+// 그래서 코드로 품목을 고르면 다른 품목이 섞여 500건 한도를 채우거나,
+// 아예 결과가 0건이 됩니다(딸기·토마토·배추·무·양파·대파·사과·감귤 등).
+// 이 프록시는 대신 품목명(gds_mclsf_nm / gds_sclsf_nm / corp_gds_item_nm)으로
+// 조회합니다. 정확한 품목명을 먼저 보고, 없으면 부분 일치로 넓혀 갑니다.
+// '쥬키니'처럼 품목명이 아닌 별칭은 ITEM_ALIASES에서 실제 품목명으로 바꿔 줍니다.
 
-const ITEM_CODE_MAP = [
-  { keywords: ["쥬키니", "주키니"], mclsf: "02", sclsf: "02" },
-  { keywords: ["애호박"], mclsf: "02", sclsf: "01" },
-  { keywords: ["단호박"], mclsf: "02", sclsf: "03" },
-  { keywords: ["호박"], mclsf: "02", sclsf: "" },
-  { keywords: ["오이"], mclsf: "01", sclsf: "" },
-  { keywords: ["딸기"], mclsf: "08", sclsf: "04" },
-  { keywords: ["토마토"], mclsf: "08", sclsf: "01" },
-  { keywords: ["배추"], mclsf: "10", sclsf: "01" },
-  { keywords: ["무"], mclsf: "11", sclsf: "01" },
-  { keywords: ["양파"], mclsf: "12", sclsf: "01" },
-  { keywords: ["대파"], mclsf: "12", sclsf: "02" },
-  { keywords: ["사과"], mclsf: "06", sclsf: "01" },
-  { keywords: ["감귤"], mclsf: "06", sclsf: "04" },
+const REALTIME_URL = "https://apis.data.go.kr/B552845/katRealTime2/trades2";
+const ORIGIN_URL = "https://apis.data.go.kr/B552845/katOrigin/trades";
+const PAGE_ROWS = 1000;
+
+// 별칭 → 원천 API의 중분류명(item) + 소분류코드(sclsf)
+const ITEM_ALIASES = [
+  { keywords: ["쥬키니", "주키니"], item: "호박", sclsf: "02" },
+  { keywords: ["애호박"], item: "호박", sclsf: "01" },
+  { keywords: ["단호박"], item: "호박", sclsf: "05" },
+  { keywords: ["늙은호박"], item: "호박", sclsf: "03" },
+  { keywords: ["풋호박"], item: "호박", sclsf: "04" },
 ];
 
 function toIsoDate(raw) {
@@ -27,14 +34,12 @@ function toIsoDate(raw) {
   return now.toISOString().slice(0, 10);
 }
 
-function matchItemCode(item) {
-  if (!item) return null;
-  for (const entry of ITEM_CODE_MAP) {
-    if (entry.keywords.some((k) => item.includes(k))) {
-      return entry;
-    }
-  }
-  return null;
+function displayName(r) {
+  const m = (r.gds_mclsf_nm || "").trim();
+  const s = (r.gds_sclsf_nm || "").trim();
+  if (s && (!m || s.includes(m))) return s;
+  if (s) return `${m}(${s})`;
+  return m || (r.corp_gds_item_nm || "").trim();
 }
 
 function mapRow(r) {
@@ -43,17 +48,68 @@ function mapRow(r) {
   const unit = [r.unit_qty, r.unit_nm].filter(Boolean).join("");
   const pkg = r.pkg_nm || "";
   const grd = r.grd_nm ? ` (${r.grd_nm})` : "";
+  const smallname = displayName(r);
+  // 검색어 대조용 문자열(품목명·품종명·법인 품목명). 응답 전에 지웁니다.
+  const haystack = [r.gds_mclsf_nm, r.gds_sclsf_nm, r.corp_gds_item_nm, r.corp_gds_vrty_nm, smallname]
+    .filter(Boolean)
+    .join(" ");
   return {
     sbidtime: r.scsbd_dt || "",
     whsalcd: r.whsl_mrkt_cd || "",
     whsalname: r.whsl_mrkt_nm || "",
     cmpname: r.corp_nm || "",
-    smallname: r.gds_sclsf_nm || r.corp_gds_item_nm || r.gds_mclsf_nm || "",
+    smallname,
     sanname: r.plor_nm || "",
     std: `${unit} ${pkg}${grd}`.trim(),
     qty,
     cost,
+    haystack,
   };
+}
+
+// 검색어에 대해 시도할 조회 조건(넓어지는 순서). 처음 결과가 나오는 조건에서 멈춥니다.
+function buildConditions(term) {
+  const t = (term || "").trim();
+  if (!t) return [{ label: "all", extra: {} }];
+
+  const conds = [];
+  const alias = ITEM_ALIASES.find((a) => a.keywords.some((k) => t.includes(k)));
+  if (alias) {
+    conds.push({
+      label: `alias ${alias.item}/${alias.sclsf}`,
+      extra: { "cond[gds_mclsf_nm::EQ]": alias.item, "cond[gds_sclsf_cd::EQ]": alias.sclsf },
+    });
+  }
+  conds.push({ label: `item=${t}`, extra: { "cond[gds_mclsf_nm::EQ]": t } });
+  conds.push({ label: `item~${t}`, extra: { "cond[gds_mclsf_nm::LIKE]": t } });
+  conds.push({ label: `variety~${t}`, extra: { "cond[gds_sclsf_nm::LIKE]": t } });
+  conds.push({ label: `corpitem~${t}`, extra: { "cond[corp_gds_item_nm::LIKE]": t } });
+  return conds;
+}
+
+async function queryUpstream(baseUrl, baseParams, conds, serviceKey) {
+  for (const cond of conds) {
+    const params = new URLSearchParams(baseParams);
+    for (const [k, v] of Object.entries(cond.extra)) {
+      if (v !== undefined && v !== null && v !== "") params.set(k, String(v));
+    }
+    const url = `${baseUrl}?serviceKey=${serviceKey}&${params.toString()}`;
+    let body;
+    try {
+      const res = await fetch(url);
+      const data = await res.json();
+      body = data?.response?.body;
+    } catch (_) {
+      continue;
+    }
+    if (!body) continue;
+    let items = body?.items?.item ?? [];
+    if (!Array.isArray(items)) items = items ? [items] : [];
+    if (items.length) {
+      return { items, total: Number(body?.totalCount || items.length), cond: cond.label };
+    }
+  }
+  return { items: [], total: 0, cond: null };
 }
 
 export default async function handler(req, res) {
@@ -68,57 +124,56 @@ export default async function handler(req, res) {
   if (!apiKey) {
     return res.status(200).json({ demo: true, rows: [] });
   }
+  const serviceKey = encodeURIComponent(decodeURIComponent(apiKey));
 
-  const encodedKey = encodeURIComponent(decodeURIComponent(apiKey));
-  const codeHint = matchItemCode(item);
-
-  const buildParams = (useOrigin) => {
-    const p = new URLSearchParams({
-      returnType: "json",
-      pageNo: "1",
-      numOfRows: "500",
-    });
-    p.set("cond[trd_clcln_ymd::EQ]", dateIso);
-    if (market) {
-      p.set("cond[whsl_mrkt_cd::EQ]", market);
-    } else if (useOrigin) {
-      p.set("cond[whsl_mrkt_cd::EQ]", "110001");
-    }
-    if (codeHint?.mclsf) p.set("cond[gds_mclsf_cd::EQ]", codeHint.mclsf);
-    if (codeHint?.sclsf) p.set("cond[gds_sclsf_cd::EQ]", codeHint.sclsf);
-    return `serviceKey=${encodedKey}&${p.toString()}`;
+  const baseParams = {
+    returnType: "json",
+    pageNo: "1",
+    numOfRows: String(PAGE_ROWS),
+    "cond[trd_clcln_ymd::EQ]": dateIso,
   };
+  if (market) baseParams["cond[whsl_mrkt_cd::EQ]"] = market;
+  // 산지는 원천 API에서 직접 걸러야 합니다. 응답을 받은 뒤 자르면
+  // 1,000건 한도 밖의 산지가 빠져 "결과 0건"처럼 보입니다.
+  if (origin) baseParams["cond[plor_nm::LIKE]"] = origin;
+
+  const conds = buildConditions(item);
 
   try {
-    let rawRows = [];
+    // 1) 실시간 경매정보: 오늘과 최근 며칠을 전 시장 대상으로 줍니다.
+    let result = { items: [], total: 0, cond: null };
     let source = "realtime";
-
     if (mode !== "origin") {
-      const rtUrl = `https://apis.data.go.kr/B552845/katRealTime2/trades2?${buildParams(false)}`;
-      const rtRes = await fetch(rtUrl);
-      const rtData = await rtRes.json();
-      rawRows = rtData?.response?.body?.items?.item || [];
-      if (!Array.isArray(rawRows)) rawRows = rawRows ? [rawRows] : [];
+      result = await queryUpstream(REALTIME_URL, baseParams, conds, serviceKey);
     }
 
-    if (mode === "origin" || rawRows.length === 0) {
-      const origUrl = `https://apis.data.go.kr/B552845/katOrigin/trades?${buildParams(true)}`;
-      const origRes = await fetch(origUrl);
-      const origData = await origRes.json();
-      const origRows = origData?.response?.body?.items?.item || [];
-      const arr = Array.isArray(origRows) ? origRows : origRows ? [origRows] : [];
-      if (arr.length > 0) {
-        rawRows = arr;
-        source = "origin";
-      }
+    // 2) 비어 있으면 경매원천정보(마감 후 확정 데이터). 이 API는 시장 코드가 있어야 응답합니다.
+    if (!result.items.length && market) {
+      result = await queryUpstream(ORIGIN_URL, baseParams, conds, serviceKey);
+      source = "origin";
     }
 
-    const rows = rawRows
+    const needle = item.toLowerCase();
+    const rows = result.items
       .map(mapRow)
-      .filter((r) => !item || r.smallname.includes(item))
-      .filter((r) => !origin || r.sanname.includes(origin));
+      .filter((r) => !needle || r.haystack.toLowerCase().includes(needle))
+      .filter((r) => !origin || r.sanname.includes(origin))
+      .sort((a, b) => String(b.sbidtime).localeCompare(String(a.sbidtime)));
 
-    return res.status(200).json({ demo: false, source, date: dateIso, rows });
+    for (const r of rows) delete r.haystack;
+
+    res.setHeader("Cache-Control", "public, s-maxage=60, stale-while-revalidate=300");
+    return res.status(200).json({
+      demo: false,
+      source,
+      date: dateIso,
+      item,
+      market,
+      matched: result.cond,
+      total: result.total,
+      truncated: result.total > rows.length,
+      rows,
+    });
   } catch (err) {
     return res.status(502).json({ error: "upstream_failed", detail: String(err) });
   }

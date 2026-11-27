@@ -249,10 +249,20 @@
         <button class="chip active" data-item="쥬키니호박">쥬키니호박</button>
         <button class="chip" data-item="애호박">애호박</button>
         <button class="chip" data-item="딸기">딸기</button>
+        <button class="chip" data-item="방울토마토">방울토마토</button>
         <button class="chip" data-item="토마토">토마토</button>
         <button class="chip" data-item="오이">오이</button>
+        <button class="chip" data-item="수박">수박</button>
+        <button class="chip" data-item="참외">참외</button>
         <button class="chip" data-item="배추">배추</button>
+        <button class="chip" data-item="무">무</button>
+        <button class="chip" data-item="양파">양파</button>
+        <button class="chip" data-item="감자">감자</button>
+        <button class="chip" data-item="고구마">고구마</button>
         <button class="chip" data-item="사과">사과</button>
+        <button class="chip" data-item="배">배</button>
+        <button class="chip" data-item="포도">포도</button>
+        <button class="chip" data-item="상추">상추</button>
       </div>
     </section>
 
@@ -325,6 +335,7 @@
     dateInput.value = today.toISOString().slice(0, 10);
 
     let lastRows = [];
+    let lastTotal = 0;
 
     function fmt(n) {
       return Number(n || 0).toLocaleString("ko-KR");
@@ -338,6 +349,7 @@
 
       let rows = [];
       let isLive = false;
+      lastTotal = 0;
 
       try {
         const params = new URLSearchParams({ date, market, item, origin });
@@ -347,6 +359,7 @@
           if (json && Array.isArray(json.rows)) {
             rows = json.rows;
             isLive = !json.demo;
+            lastTotal = Number(json.total || rows.length || 0);
           }
         }
       } catch (_) {}
@@ -367,7 +380,14 @@
 
     function render(rows, item) {
       lastRows = rows;
-      document.getElementById("resultTitle").textContent = `${item || "전체"} 경락 내역 (${rows.length}건)`;
+      const title = document.getElementById("resultTitle");
+      const moreThanShown = lastTotal > rows.length;
+      title.textContent = moreThanShown
+        ? `${item || "전체"} 경락 내역 (전체 ${fmt(lastTotal)}건 중 최신 ${rows.length}건)`
+        : `${item || "전체"} 경락 내역 (${rows.length}건)`;
+      document.getElementById("avgNote").textContent = moreThanShown
+        ? `표시된 ${rows.length}건 기준`
+        : "선택 조건 기준";
 
       if (!rows.length) {
         tbody.innerHTML = `<tr><td colspan="8" class="empty">조건에 맞는 경락 내역이 없습니다.</td></tr>`;
@@ -387,7 +407,9 @@
       document.getElementById("maxPrice").textContent = `${fmt(maxRow.cost)}원`;
       document.getElementById("maxNote").textContent = `${maxRow.whsalname} · ${maxRow.std}`;
       document.getElementById("totalQty").textContent = `${rows.length}건`;
-      document.getElementById("qtyNote").textContent = `총 ${fmt(qtySum)}상자`;
+      document.getElementById("qtyNote").textContent = moreThanShown
+        ? `총 ${fmt(qtySum)}상자 · 전체 ${fmt(lastTotal)}건`
+        : `총 ${fmt(qtySum)}상자`;
 
       tbody.innerHTML = rows
         .map(
