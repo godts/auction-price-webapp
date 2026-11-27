@@ -42,12 +42,34 @@ function displayName(r) {
   return m || (r.corp_gds_item_nm || "").trim();
 }
 
+// 원천 API의 unit_qty는 "1.000", "0.500", "10.000"처럼 소수 셋째 자리까지
+// 문자열로 내려옵니다. 화면에 "1.000kg"이 아니라 "1kg"으로 보이게 정리합니다.
+function cleanQty(raw) {
+  const s = String(raw == null ? "" : raw).trim();
+  if (!s) return "";
+  const n = Number(s.replace(/,/g, ""));
+  if (Number.isFinite(n)) return String(n);
+  return s;
+}
+
+// unit_nm·pkg_nm에 의미 없는 "."만 들어오는 경우가 있습니다("10kg .", "10. .").
+// 그런 값은 표기에서 빼서 "10kg"처럼 남깁니다.
+function cleanLabel(raw) {
+  const s = String(raw == null ? "" : raw).trim();
+  if (!s || /^[.\s]+$/.test(s)) return "";
+  return s;
+}
+
 function mapRow(r) {
   const qty = Number(r.qty || 0);
   const cost = Number(r.scsbd_prc || 0);
-  const unit = [r.unit_qty, r.unit_nm].filter(Boolean).join("");
-  const pkg = r.pkg_nm || "";
-  const grd = r.grd_nm ? ` (${r.grd_nm})` : "";
+  const qtyText = cleanQty(r.unit_qty);
+  const unitLabel = cleanLabel(r.unit_nm);
+  // unit_qty는 원천에서 항상 kg 단위 무게입니다(unit_nm이 "kg"인 행이 6,000여 건 중
+  // 거의 전부). unit_nm이 "."로 비어 오는 몇 건은 숫자만 남기면 뜻이 없어 kg를 붙입니다.
+  const unit = `${qtyText}${unitLabel || (qtyText ? "kg" : "")}`;
+  const pkg = cleanLabel(r.pkg_nm);
+  const grd = cleanLabel(r.grd_nm) ? ` (${cleanLabel(r.grd_nm)})` : "";
   const smallname = displayName(r);
   // 검색어 대조용 문자열(품목명·품종명·법인 품목명). 응답 전에 지웁니다.
   const haystack = [r.gds_mclsf_nm, r.gds_sclsf_nm, r.corp_gds_item_nm, r.corp_gds_vrty_nm, smallname]
@@ -60,7 +82,7 @@ function mapRow(r) {
     cmpname: r.corp_nm || "",
     smallname,
     sanname: r.plor_nm || "",
-    std: `${unit} ${pkg}${grd}`.trim(),
+    std: `${unit} ${pkg}${grd}`.replace(/\s+/g, " ").trim(),
     qty,
     cost,
     haystack,
