@@ -5,7 +5,8 @@
 한 줄 요약까지 만들 수 있습니다. 농사를 짓는 분, 중도매인, 급식·식당 구매 담당자 누구나 링크만 열면 씁니다.
 
 - 앱: 정적 페이지 한 장(`index.html`) + 서버리스 프록시 한 개(`api/auction.js`)
-- 데이터: 농림축산식품부 농산물유통정보 오픈API(공공데이터포털)의 도매시장 경매 정보
+- 데이터: 공공데이터포털의 **한국농수산식품유통공사 전국 공영도매시장 실시간 경매정보**
+  (`katRealTime2`)와 **경매원천정보**(`katOrigin`)
 - 키가 없으면 자동으로 **샘플 데이터** 모드로 동작합니다.
 
 ## 주요 기능
@@ -56,21 +57,25 @@ vercel dev          # 처음 한 번은 Vercel 로그인/프로젝트 연결 안
 
 ```bash
 # 방법 A: .env 파일 (git에는 올라가지 않습니다)
-echo 'MAFRA_API_KEY=발급받은_키' > .env
+echo 'DATA_GO_KR_SERVICE_KEY=발급받은_키' > .env
 
 # 방법 B: 셸 환경변수
-export MAFRA_API_KEY=발급받은_키
+export DATA_GO_KR_SERVICE_KEY=발급받은_키
 ```
+
+키 변수 이름은 `DATA_GO_KR_SERVICE_KEY`이며, 기존 코드 호환을 위해 `MAFRA_API_KEY`도 같은 값으로 인식합니다.
+인증키는 **일반 인증키(Encoding)** 를 넣으세요(Decoding 키를 넣어도 코드가 자동으로 인코딩합니다).
 
 키를 넣지 않거나 잘못 넣으면 프록시가 `{"demo": true, "rows": []}`를 돌려주고,
 화면은 자동으로 샘플 데이터로 넘어갑니다.
 
 ## 오픈API 키 발급
 
-1. [공공데이터포털](https://www.data.go.kr) 로그인 → **농림축산식품부 농산물유통정보(경매정보)** 검색
-   (활용신청번호 `15140549`)
-2. **활용신청** 후 보통 몇 분 안에 자동 승인됩니다(개발계정은 하루 호출 한도가 있습니다).
-3. 마이페이지 → 오픈API → 인증키(Encoding/Decoding) 확인 후 `MAFRA_API_KEY`에 넣습니다.
+1. [공공데이터포털](https://www.data.go.kr) 로그인 → 아래 두 API를 검색해 **활용신청**합니다.
+   - 한국농수산식품유통공사_전국 공영도매시장 **실시간 경매정보** (활용신청번호 `15141808`)
+   - 한국농수산식품유통공사_전국 공영도매시장 **경매원천정보** (활용신청번호 `15141810`)
+2. 보통 신청 후 몇 분 안에 자동 승인됩니다(개발계정은 하루 호출 한도가 있습니다).
+3. 마이페이지 → 오픈API → 인증키(Encoding)를 확인해 `DATA_GO_KR_SERVICE_KEY`에 넣습니다.
 
 > 인증키는 비밀번호와 같습니다. `.env`는 `.gitignore`에 들어 있어 커밋되지 않지만,
 > 화면 캡처나 블로그에 그대로 노출하지 않도록 주의하세요.
@@ -81,7 +86,7 @@ export MAFRA_API_KEY=발급받은_키
 # 리포지토리 루트에서
 vercel                 # 미리보기 배포
 vercel --prod          # 운영 배포
-vercel env add MAFRA_API_KEY production   # 키 등록 (preview/development도 각각 등록)
+vercel env add DATA_GO_KR_SERVICE_KEY production   # 키 등록 (preview/development도 각각 등록)
 vercel --prod          # 키 등록 후 다시 배포해야 반영됩니다
 ```
 
@@ -99,11 +104,19 @@ vercel --prod          # 키 등록 후 다시 배포해야 반영됩니다
 
 ## API 응답 형식
 
-`GET /api/auction?date=YYYYMMDD&market=110001&item=쥬키니호박&origin=논산`
+`GET /api/auction?date=YYYYMMDD&market=110001&item=쥬키니호박&origin=논산&mode=auto`
+
+- `date`: `20261127` 또는 `2026-11-27` (없으면 오늘, 한국 시간 기준)
+- `market`: 도매시장 코드(없으면 전국. `origin` 모드는 가락 `110001` 기준)
+- `item`: 품목명(부분 일치, 품목 코드로 변환해 조회)
+- `origin`: 산지명 부분 일치
+- `mode`: `auto`(기본, 실시간 → 원천정보 순), `origin`(경매원천정보만)
 
 ```json
 {
   "demo": false,
+  "source": "realtime",
+  "date": "2026-11-27",
   "rows": [
     {
       "sbidtime": "2026-11-27 04:48",
@@ -121,6 +134,7 @@ vercel --prod          # 키 등록 후 다시 배포해야 반영됩니다
 ```
 
 - `demo: true`이면 키가 없어 샘플 데이터로 표시 중이라는 뜻입니다.
+- `source`는 응답을 가져온 API를 뜻합니다: `realtime`(실시간 경매정보), `origin`(경매원천정보).
 - 원본 API가 오류를 내면 `502`와 `{"error": "upstream_failed"}`를 돌려줍니다.
 
 ## 참고
