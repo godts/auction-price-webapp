@@ -178,6 +178,17 @@
       text-align: left;
       white-space: nowrap;
     }
+    /* 법인·산지 이름이 길어도 경락가 열이 화면 밖으로 밀리지 않게 줄임 */
+    td:nth-child(3), th:nth-child(3) {
+      max-width: 150px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    td:nth-child(5), th:nth-child(5) {
+      max-width: 210px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
     th {
       color: var(--muted);
       font-weight: 700;
