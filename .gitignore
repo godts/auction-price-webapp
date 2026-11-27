@@ -1,4 +1,4 @@
-# 환경변수 (.env에 MAFRA_API_KEY 등 비밀 키가 들어갑니다)
+# 환경변수 (.env에 DATA_GO_KR_SERVICE_KEY 등 비밀 키가 들어갑니다)
 .env
 .env.*
 

@@ -53,7 +53,7 @@ vercel dev          # 처음 한 번은 Vercel 로그인/프로젝트 연결 안
 # 브라우저에서 http://localhost:3000 접속
 ```
 
-키는 환경변수 `MAFRA_API_KEY`로 넣습니다.
+키는 환경변수 `DATA_GO_KR_SERVICE_KEY`로 넣습니다.
 
 ```bash
 # 방법 A: .env 파일 (git에는 올라가지 않습니다)
