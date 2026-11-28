@@ -195,9 +195,51 @@
       font-size: 12px;
       background: #fafbf9;
     }
+    /* 열 머리글을 눌러 정렬: 마우스·터치 모두 누르기 쉽게 */
+    th.sortable {
+      cursor: pointer;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+      transition: background-color 0.12s ease, color 0.12s ease;
+    }
+    th.sortable:hover {
+      background: #eef2ee;
+      color: var(--text);
+    }
+    th.sortable:active {
+      background: var(--primary-soft);
+    }
+    th.sortable:focus-visible {
+      outline: 2px solid var(--primary);
+      outline-offset: -2px;
+    }
+    th .sort-ind {
+      display: inline-block;
+      width: 11px;
+      margin-left: 3px;
+      font-size: 10px;
+      line-height: 1;
+      color: #a9b7ac;
+      text-align: center;
+      vertical-align: 1px;
+    }
+    th.sorted {
+      color: var(--primary);
+      background: var(--primary-soft);
+    }
+    th.sorted .sort-ind {
+      color: var(--primary);
+      font-size: 11px;
+    }
     td.num, th.num {
       text-align: right;
       font-variant-numeric: tabular-nums;
+    }
+    .sort-hint {
+      font-size: 12px;
+      color: var(--muted);
     }
     .price {
       font-weight: 800;
@@ -225,6 +267,10 @@
     @media (max-width: 640px) {
       .filters { grid-template-columns: 1fr; }
       .stats { grid-template-columns: 1fr; }
+      /* 손가락으로 누르기 편하도록 머리글 터치 영역을 넓힘 */
+      th.sortable { padding-top: 12px; padding-bottom: 12px; }
+      th .sort-ind { width: 13px; font-size: 11px; }
+      th.sorted .sort-ind { font-size: 12px; }
     }
   </style>
 </head>
@@ -298,20 +344,21 @@
     <section class="panel">
       <div class="toolbar">
         <strong id="resultTitle">경락 내역</strong>
+        <span class="sort-hint">열 이름을 누르면 오름·내림차순 정렬</span>
         <button id="copyBtn" class="btn secondary" type="button">카톡·밴드용 요약 복사</button>
       </div>
       <div class="table-wrap">
         <table>
           <thead>
             <tr>
-              <th>경락시각</th>
-              <th>시장</th>
-              <th>법인</th>
-              <th>품목</th>
-              <th>산지</th>
-              <th>규격</th>
-              <th class="num">물량</th>
-              <th class="num">경락가</th>
+              <th class="sortable sorted" data-key="time" data-type="text" aria-sort="descending" tabindex="0">경락시각<span class="sort-ind" aria-hidden="true">▼</span></th>
+              <th class="sortable" data-key="market" data-type="text" aria-sort="none" tabindex="0">시장<span class="sort-ind" aria-hidden="true">↕</span></th>
+              <th class="sortable" data-key="corp" data-type="text" aria-sort="none" tabindex="0">법인<span class="sort-ind" aria-hidden="true">↕</span></th>
+              <th class="sortable" data-key="item" data-type="text" aria-sort="none" tabindex="0">품목<span class="sort-ind" aria-hidden="true">↕</span></th>
+              <th class="sortable" data-key="origin" data-type="text" aria-sort="none" tabindex="0">산지<span class="sort-ind" aria-hidden="true">↕</span></th>
+              <th class="sortable" data-key="std" data-type="text" aria-sort="none" tabindex="0">규격<span class="sort-ind" aria-hidden="true">↕</span></th>
+              <th class="sortable num" data-key="qty" data-type="num" aria-sort="none" tabindex="0">물량<span class="sort-ind" aria-hidden="true">↕</span></th>
+              <th class="sortable num" data-key="cost" data-type="num" aria-sort="none" tabindex="0">경락가<span class="sort-ind" aria-hidden="true">↕</span></th>
             </tr>
           </thead>
           <tbody id="tbody"></tbody>
@@ -347,6 +394,119 @@
 
     let lastRows = [];
     let lastTotal = 0;
+
+    // ── 열 클릭 정렬 ──────────────────────────────────────────
+    // 표의 모든 열을 누르면 오름차순(▲) ↔ 내림차순(▼)으로 바뀝니다.
+    // 숫자 열(물량·경락가)은 숫자로, 시각 열은 숫자로 바꾼 시각값으로,
+    // 나머지 문자열 열(시장·법인·품목·산지·규격)은 한국어 기준(localeCompare)으로 정렬합니다.
+    // 빈 값(null·""·"-")은 정렬 방향과 상관없이 항상 맨 뒤로 보냅니다.
+    const COLUMNS = [
+      { key: "time", type: "time", get: (r) => r.sbidtime },
+      { key: "market", type: "text", get: (r) => r.whsalname },
+      { key: "corp", type: "text", get: (r) => r.cmpname },
+      { key: "item", type: "text", get: (r) => r.smallname },
+      { key: "origin", type: "text", get: (r) => r.sanname },
+      { key: "std", type: "text", get: (r) => r.std },
+      { key: "qty", type: "num", get: (r) => r.qty },
+      { key: "cost", type: "num", get: (r) => r.cost },
+    ];
+
+    let sortKey = "time";
+    let sortDir = "desc"; // 처음 화면은 지금처럼 최신 경락부터(내림차순)
+
+    function isEmptyValue(v) {
+      if (v === null || v === undefined) return true;
+      const s = String(v).trim();
+      return s === "" || s === "-";
+    }
+
+    // 정렬할 때만 쓰는 비교값
+    function sortValue(type, v) {
+      if (isEmptyValue(v)) return null;
+      if (type === "num") {
+        const n = Number(String(v).replace(/,/g, ""));
+        return Number.isFinite(n) ? n : null;
+      }
+      if (type === "time") {
+        const digits = String(v).replace(/[^0-9]/g, "");
+        const n = Number(digits);
+        return digits && Number.isFinite(n) ? n : null;
+      }
+      // 문자열은 공백을 정리해 비교하고, 같으면 원래 순서를 유지합니다.
+      return String(v).replace(/\s+/g, " ").trim();
+    }
+
+    function sortRows(rows) {
+      const col = COLUMNS.find((c) => c.key === sortKey) || COLUMNS[0];
+      const dir = sortDir === "desc" ? -1 : 1;
+      return rows
+        .map((row, idx) => ({ row, idx }))
+        .sort((a, b) => {
+          const va = sortValue(col.type, col.get(a.row));
+          const vb = sortValue(col.type, col.get(b.row));
+          if (va === null || vb === null) {
+            if (va === null && vb === null) return a.idx - b.idx;
+            return va === null ? 1 : -1; // 빈 값은 항상 맨 뒤
+          }
+          let res;
+          if (typeof va === "number" && typeof vb === "number") {
+            res = va - vb;
+          } else {
+            res = String(va).localeCompare(String(vb), "ko");
+          }
+          return res === 0 ? a.idx - b.idx : res * dir;
+        })
+        .map((x) => x.row);
+    }
+
+    function updateSortIndicators() {
+      document.querySelectorAll("th[data-key]").forEach((th) => {
+        const active = th.dataset.key === sortKey;
+        th.classList.toggle("sorted", active);
+        th.setAttribute("aria-sort", active ? (sortDir === "asc" ? "ascending" : "descending") : "none");
+        const ind = th.querySelector(".sort-ind");
+        if (ind) ind.textContent = active ? (sortDir === "asc" ? "▲" : "▼") : "↕";
+        const label = th.childNodes[0] ? th.childNodes[0].textContent.trim() : "";
+        th.title = active
+          ? `${label} ${sortDir === "asc" ? "오름" : "내림"}차순 정렬됨 · 누르면 ${sortDir === "asc" ? "내림" : "오름"}차순`
+          : `${label} 열을 누르면 오름차순 정렬`;
+      });
+    }
+
+    function paintRows() {
+      updateSortIndicators();
+      const rows = sortRows(lastRows);
+      if (!rows.length) {
+        tbody.innerHTML = `<tr><td colspan="8" class="empty">조건에 맞는 경락 내역이 없습니다.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = rows
+        .map(
+          (r) => `
+          <tr>
+            <td>${(r.sbidtime || "").slice(11, 16) || r.sbidtime}</td>
+            <td>${r.whsalname}</td>
+            <td>${r.cmpname}</td>
+            <td>${r.smallname}</td>
+            <td>${r.sanname}</td>
+            <td>${r.std}</td>
+            <td class="num">${fmt(r.qty)}</td>
+            <td class="num price">${fmt(r.cost)}원</td>
+          </tr>`
+        )
+        .join("");
+    }
+
+    function applySortKey(key) {
+      if (!COLUMNS.some((c) => c.key === key)) return;
+      if (sortKey === key) {
+        sortDir = sortDir === "asc" ? "desc" : "asc";
+      } else {
+        sortKey = key;
+        sortDir = "asc"; // 다른 열을 처음 누르면 오름차순부터
+      }
+      paintRows();
+    }
 
     function fmt(n) {
       return Number(n || 0).toLocaleString("ko-KR");
@@ -401,12 +561,12 @@
         : "선택 조건 기준";
 
       if (!rows.length) {
-        tbody.innerHTML = `<tr><td colspan="8" class="empty">조건에 맞는 경락 내역이 없습니다.</td></tr>`;
         document.getElementById("avgPrice").textContent = "-";
         document.getElementById("maxPrice").textContent = "-";
         document.getElementById("totalQty").textContent = "0건";
         document.getElementById("maxNote").textContent = "-";
         document.getElementById("qtyNote").textContent = "-";
+        paintRows();
         return;
       }
 
@@ -422,21 +582,7 @@
         ? `총 ${fmt(qtySum)}상자 · 전체 ${fmt(lastTotal)}건`
         : `총 ${fmt(qtySum)}상자`;
 
-      tbody.innerHTML = rows
-        .map(
-          (r) => `
-          <tr>
-            <td>${(r.sbidtime || "").slice(11, 16) || r.sbidtime}</td>
-            <td>${r.whsalname}</td>
-            <td>${r.cmpname}</td>
-            <td>${r.smallname}</td>
-            <td>${r.sanname}</td>
-            <td>${r.std}</td>
-            <td class="num">${fmt(r.qty)}</td>
-            <td class="num price">${fmt(r.cost)}원</td>
-          </tr>`
-        )
-        .join("");
+      paintRows();
     }
 
     document.getElementById("searchBtn").addEventListener("click", loadPrices);
@@ -444,6 +590,20 @@
     marketSelect.addEventListener("change", loadPrices);
     dateInput.addEventListener("change", loadPrices);
     originInput.addEventListener("input", loadPrices);
+
+    // 열 머리글 클릭·키보드로 정렬 (검색·필터를 다시 해도 선택한 정렬이 유지됩니다)
+    const thead = document.querySelector("thead");
+    thead.addEventListener("click", (e) => {
+      const th = e.target.closest("th[data-key]");
+      if (th) applySortKey(th.dataset.key);
+    });
+    thead.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      const th = e.target.closest("th[data-key]");
+      if (!th) return;
+      e.preventDefault();
+      applySortKey(th.dataset.key);
+    });
 
     document.getElementById("quickChips").addEventListener("click", (e) => {
       const btn = e.target.closest(".chip");
