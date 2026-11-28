@@ -322,6 +322,20 @@
       white-space: nowrap;
     }
     .outlier-badge:focus-visible { outline: 2px solid var(--warn); outline-offset: 1px; }
+    /* ── 행 클릭 하이라이트 ──────────────────────────────────
+       표의 한 행(거래)을 누르면 그 행 전체가 눈에 띄게 남습니다.
+       이상치 행(연한 주황 + 주황 왼쪽 띠)과도, 정렬된 머리글(연한 초록)과도
+       헷갈리지 않게 파란 계열을 씁니다. 같은 행을 다시 누르면 풀립니다. */
+    tbody tr {
+      cursor: pointer;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+    }
+    tbody tr td { transition: background-color 0.14s ease; }
+    tbody tr:hover td { background: #f2f7f3; }
+    tbody tr.highlighted td,
+    tbody tr.highlighted:hover td { background: #dcecff; }
+    tbody tr.highlighted td:first-child { box-shadow: inset 4px 0 0 #2563eb; }
     .outlier-note {
       display: none;
       margin: 0 0 12px;
@@ -444,7 +458,7 @@
       <div class="toolbar">
         <div class="toolbar-title">
           <strong id="resultTitle">경락 내역</strong>
-          <span class="sort-hint">머리글 누르면 정렬 · 경계를 끌어 너비 조절(두 번 누르면 자동 맞춤)</span>
+          <span class="sort-hint">머리글 누르면 정렬 · 행을 누르면 하이라이트 · 경계를 끌어 너비 조절(두 번 누르면 자동 맞춤)</span>
         </div>
         <div class="toolbar-btns">
           <button id="resetColBtn" class="btn secondary small" type="button">열 너비 초기화</button>
@@ -508,6 +522,25 @@
 
     let lastRows = [];
     let lastTotal = 0;
+
+    // ── 행 클릭 하이라이트 ────────────────────────────────────
+    // 한 행(거래 한 건)을 누르면 그 행에 강조색이 남습니다. 다른 행을 누르면 옮겨 가고,
+    // 같은 행을 다시 누르면 풀립니다. 행 순서가 바뀌는 정렬을 해도 '같은 거래'를
+    // 따라가도록 행마다 거래 값으로 만든 열쇠(rowKeyOf)를 씁니다.
+    let selectedRowKey = null;
+    let paintedRowKeys = [];
+
+    function rowKeyOf(r) {
+      return [r.sbidtime, r.whsalname, r.cmpname, r.smallname, r.sanname, r.std, r.qty, r.cost]
+        .map((v) => String(v == null ? "" : v))
+        .join("|");
+    }
+
+    function paintRowHighlight() {
+      Array.prototype.forEach.call(tbody.rows, (tr, i) => {
+        tr.classList.toggle("highlighted", selectedRowKey !== null && paintedRowKeys[i] === selectedRowKey);
+      });
+    }
 
     // ── 열 클릭 정렬 ──────────────────────────────────────────
     // 표의 모든 열을 누르면 오름차순(▲) ↔ 내림차순(▼)으로 바뀝니다.
@@ -789,6 +822,7 @@
       const rows = sortRows(lastRows);
       if (!rows.length) {
         tbody.innerHTML = `<tr><td colspan="8" class="empty">조건에 맞는 경락 내역이 없습니다.</td></tr>`;
+        paintedRowKeys = [];
         return;
       }
       tbody.innerHTML = rows
@@ -810,6 +844,8 @@
           </tr>`
         )
         .join("");
+      paintedRowKeys = rows.map(rowKeyOf);
+      paintRowHighlight();
     }
 
     function applySortKey(key) {
@@ -1053,7 +1089,20 @@
     }
     tbody.addEventListener("click", (e) => {
       const badge = e.target.closest(".outlier-badge");
-      if (badge) showOutlierTip(badge);
+      if (badge) {
+        showOutlierTip(badge);
+        return; // 배지는 설명만 띄우고 행 하이라이트는 건드리지 않습니다.
+      }
+      const tr = e.target.closest("tr");
+      if (!tr || tr.parentElement !== tbody) return;
+      // 글자를 끌어 선택하다 손을 뗀 경우는 누른 것으로 보지 않습니다.
+      const sel = window.getSelection ? window.getSelection().toString() : "";
+      if (sel) return;
+      const idx = Array.prototype.indexOf.call(tbody.rows, tr);
+      const key = paintedRowKeys[idx];
+      if (key === undefined) return; // "내역 없음" 안내 한 줄
+      selectedRowKey = selectedRowKey === key ? null : key;
+      paintRowHighlight();
     });
     tbody.addEventListener("keydown", (e) => {
       if (e.key !== "Enter" && e.key !== " ") return;
