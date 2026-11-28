@@ -266,6 +266,8 @@
     }
     th .col-resize:hover::after { background: #b6c6ba; }
     th .col-resize.active::after { background: var(--primary); }
+    th .col-resize:focus-visible { outline: 2px solid var(--primary); outline-offset: -1px; }
+    th .col-resize:focus-visible::after { background: var(--primary); }
     /* 너비를 끄는 동안 화면 전체에서 글자 선택과 커서를 고정합니다 */
     html.col-resizing, html.col-resizing * {
       cursor: col-resize !important;
@@ -389,7 +391,7 @@
     <section class="panel">
       <div class="toolbar">
         <strong id="resultTitle">경락 내역</strong>
-        <span class="sort-hint">열 이름을 누르면 정렬 · 열 경계를 끌어 너비 조절(두 번 누르면 자동 맞춤)</span>
+        <span class="sort-hint">머리글 누르면 정렬 · 경계를 끌어 너비 조절(두 번 누르면 자동 맞춤)</span>
         <div class="toolbar-btns">
           <button id="resetColBtn" class="btn secondary small" type="button">열 너비 초기화</button>
           <button id="copyBtn" class="btn secondary" type="button">카톡·밴드용 요약 복사</button>
@@ -484,6 +486,7 @@
     const tableEl = document.getElementById("priceTable");
     const colEls = Array.from(document.querySelectorAll("#priceTable colgroup col"));
     const thEls = Array.from(document.querySelectorAll("#priceTable thead th[data-key]"));
+    const separators = []; // 열별 너비 조절 손잡이(키보드 접근성 상태 표시용)
 
     function loadColWidths() {
       let saved = null;
@@ -511,6 +514,7 @@
       colEls.forEach((col, i) => { col.style.width = `${colWidths[i]}px`; });
       // 표 폭을 열 폭 합계로 고정해야 브라우저가 지정한 너비를 늘려 버리지 않습니다.
       tableEl.style.width = `${total}px`;
+      syncHandleAria();
     }
 
     paintColWidths();
@@ -560,6 +564,12 @@
       saveColWidths();
     }
 
+    function syncHandleAria() {
+      separators.forEach((h, i) => {
+        if (h) h.setAttribute("aria-valuenow", String(Math.round(colWidths[i])));
+      });
+    }
+
     thEls.forEach((th, index) => {
       const label = th.childNodes[0] ? th.childNodes[0].textContent.trim() : "";
       const handle = document.createElement("span");
@@ -567,8 +577,13 @@
       handle.setAttribute("role", "separator");
       handle.setAttribute("aria-orientation", "vertical");
       handle.setAttribute("aria-label", `${label} 열 너비 조절 · 끌어서 조절, 두 번 누르면 내용에 맞춤`);
+      handle.setAttribute("aria-valuemin", String(COL_MIN_WIDTH));
+      handle.setAttribute("aria-valuemax", String(COL_MAX_WIDTH));
+      handle.tabIndex = 0; // 키보드로도 너비를 바꿀 수 있게
       handle.title = "끌어서 너비 조절 · 두 번 누르면 내용에 맞춤";
       th.appendChild(handle);
+      separators[index] = handle;
+      syncHandleAria();
 
       // 손잡이를 눌렀을 때 머리글 정렬이 같이 걸리지 않게 클릭을 여기서 막습니다.
       handle.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); });
@@ -632,6 +647,22 @@
       handle.addEventListener("pointerup", endDrag);
       handle.addEventListener("pointercancel", endDrag);
       handle.addEventListener("lostpointercapture", endDrag);
+
+      // 키보드: ←/→ 로 16px씩(Shift+←/→ 는 4px), Enter·Space 로 내용에 맞춤
+      handle.addEventListener("keydown", (e) => {
+        if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+          e.preventDefault();
+          e.stopPropagation();
+          const step = (e.shiftKey ? 4 : 16) * (e.key === "ArrowRight" ? 1 : -1);
+          colWidths[index] = Math.round(Math.min(COL_MAX_WIDTH, Math.max(COL_MIN_WIDTH, colWidths[index] + step)));
+          paintColWidths();
+          saveColWidths();
+        } else if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          e.stopPropagation();
+          autoFitColumn(index);
+        }
+      });
     });
 
     document.getElementById("resetColBtn").addEventListener("click", () => {
