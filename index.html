@@ -114,6 +114,12 @@
       gap: 6px;
       flex-wrap: wrap;
     }
+    .toolbar-title {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
     .filters {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
@@ -390,8 +396,10 @@
 
     <section class="panel">
       <div class="toolbar">
-        <strong id="resultTitle">경락 내역</strong>
-        <span class="sort-hint">머리글 누르면 정렬 · 경계를 끌어 너비 조절(두 번 누르면 자동 맞춤)</span>
+        <div class="toolbar-title">
+          <strong id="resultTitle">경락 내역</strong>
+          <span class="sort-hint">머리글 누르면 정렬 · 경계를 끌어 너비 조절(두 번 누르면 자동 맞춤)</span>
+        </div>
         <div class="toolbar-btns">
           <button id="resetColBtn" class="btn secondary small" type="button">열 너비 초기화</button>
           <button id="copyBtn" class="btn secondary" type="button">카톡·밴드용 요약 복사</button>
