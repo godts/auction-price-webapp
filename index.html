@@ -572,7 +572,8 @@
 
       // 손잡이를 눌렀을 때 머리글 정렬이 같이 걸리지 않게 클릭을 여기서 막습니다.
       handle.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); });
-      handle.addEventListener("dblclick", (e) => { e.preventDefault(); e.stopPropagation(); });
+      // 마우스 더블클릭이 들어오면 그대로 자동 맞춤(아래 두 번 누름 감지와 결과가 같습니다).
+      handle.addEventListener("dblclick", (e) => { e.preventDefault(); e.stopPropagation(); autoFitColumn(index); });
 
       let dragging = false;
       let moved = false;
