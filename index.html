@@ -104,6 +104,16 @@
       background: #eef2ee;
       color: var(--text);
     }
+    .btn.small {
+      padding: 7px 10px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .toolbar-btns {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
     .filters {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
@@ -166,9 +176,13 @@
     }
     .table-wrap {
       overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
     }
+    /* 열 너비를 지정한 값 그대로 지키려면 고정 배치(table-layout: fixed)를 씁니다.
+       표 전체 폭은 스크립트가 '열 폭 합계'로 맞춰, 브라우저가 너비를 늘리지 않습니다. */
     table {
       width: 100%;
+      table-layout: fixed;
       border-collapse: collapse;
       font-size: 13px;
     }
@@ -177,15 +191,6 @@
       border-bottom: 1px solid var(--border);
       text-align: left;
       white-space: nowrap;
-    }
-    /* 법인·산지 이름이 길어도 경락가 열이 화면 밖으로 밀리지 않게 줄임 */
-    td:nth-child(3), th:nth-child(3) {
-      max-width: 150px;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    td:nth-child(5), th:nth-child(5) {
-      max-width: 210px;
       overflow: hidden;
       text-overflow: ellipsis;
     }
@@ -194,6 +199,8 @@
       font-weight: 700;
       font-size: 12px;
       background: #fafbf9;
+      position: relative;
+      padding-right: 12px; /* 오른쪽 경계의 너비 조절 손잡이 자리 */
     }
     /* 열 머리글을 눌러 정렬: 마우스·터치 모두 누르기 쉽게 */
     th.sortable {
@@ -233,6 +240,41 @@
       color: var(--primary);
       font-size: 11px;
     }
+    /* ── 열 너비 조절 손잡이 ─────────────────────────────────
+       머리글 오른쪽 경계에 놓입니다. 끌어서 늘리고 줄이며,
+       같은 자리를 두 번 누르면 그 열 내용에 딱 맞춰집니다(엑셀과 같습니다). */
+    th .col-resize {
+      position: absolute;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      width: 10px;
+      cursor: col-resize;
+      touch-action: none; /* 손가락으로 끌 때 표가 옆으로 스크롤되지 않게 */
+      z-index: 2;
+    }
+    th .col-resize::after {
+      content: "";
+      position: absolute;
+      top: 15%;
+      bottom: 15%;
+      right: 1px;
+      width: 2px;
+      border-radius: 1px;
+      background: transparent;
+      transition: background-color 0.12s ease;
+    }
+    th .col-resize:hover::after { background: #b6c6ba; }
+    th .col-resize.active::after { background: var(--primary); }
+    /* 너비를 끄는 동안 화면 전체에서 글자 선택과 커서를 고정합니다 */
+    html.col-resizing, html.col-resizing * {
+      cursor: col-resize !important;
+      user-select: none !important;
+      -webkit-user-select: none !important;
+    }
+    /* 너비를 끄는 동안 머리글이 눌린 색으로 깜박이지 않게 */
+    html.col-resizing th.sortable:active { background: #fafbf9; }
+    html.col-resizing th.sortable.sorted:active { background: var(--primary-soft); }
     td.num, th.num {
       text-align: right;
       font-variant-numeric: tabular-nums;
@@ -271,6 +313,9 @@
       th.sortable { padding-top: 12px; padding-bottom: 12px; }
       th .sort-ind { width: 13px; font-size: 11px; }
       th.sorted .sort-ind { font-size: 12px; }
+      /* 손가락으로 열 경계를 잡기 쉽게 너비 조절 손잡이를 넓힘 */
+      th { padding-right: 17px; }
+      th .col-resize { width: 17px; }
     }
   </style>
 </head>
@@ -344,11 +389,24 @@
     <section class="panel">
       <div class="toolbar">
         <strong id="resultTitle">경락 내역</strong>
-        <span class="sort-hint">열 이름을 누르면 오름·내림차순 정렬</span>
-        <button id="copyBtn" class="btn secondary" type="button">카톡·밴드용 요약 복사</button>
+        <span class="sort-hint">열 이름을 누르면 정렬 · 열 경계를 끌어 너비 조절(두 번 누르면 자동 맞춤)</span>
+        <div class="toolbar-btns">
+          <button id="resetColBtn" class="btn secondary small" type="button">열 너비 초기화</button>
+          <button id="copyBtn" class="btn secondary" type="button">카톡·밴드용 요약 복사</button>
+        </div>
       </div>
       <div class="table-wrap">
-        <table>
+        <table id="priceTable">
+          <colgroup>
+            <col data-key="time" />
+            <col data-key="market" />
+            <col data-key="corp" />
+            <col data-key="item" />
+            <col data-key="origin" />
+            <col data-key="std" />
+            <col data-key="qty" />
+            <col data-key="cost" />
+          </colgroup>
           <thead>
             <tr>
               <th class="sortable sorted" data-key="time" data-type="text" aria-sort="descending" tabindex="0">경락시각<span class="sort-ind" aria-hidden="true">▼</span></th>
@@ -413,6 +471,173 @@
 
     let sortKey = "time";
     let sortDir = "desc"; // 처음 화면은 지금처럼 최신 경락부터(내림차순)
+
+    // ── 열 너비 조절 (엑셀시트처럼 드래그 · 두 번 눌러 자동 맞춤) ──────
+    // 1) 각 열 머리글 오른쪽 경계의 손잡이를 마우스나 손가락으로 끌면 그 열만 늘고 줄어듭니다.
+    // 2) 같은 경계를 두 번 누르면(더블클릭·더블탭) 그 열의 머리글·내용을 재어 딱 맞춘 폭으로 바꿉니다.
+    // 3) 바꾼 폭은 브라우저(localStorage)에 저장돼 새로고침·정렬·검색·필터 후에도 그대로 유지됩니다.
+    const COL_WIDTH_KEY = "auction.priceTable.colWidths.v1";
+    const COL_MIN_WIDTH = 48;
+    const COL_MAX_WIDTH = 600;
+    const DEFAULT_COL_WIDTHS = { time: 84, market: 78, corp: 126, item: 104, origin: 138, std: 112, qty: 64, cost: 86 };
+
+    const tableEl = document.getElementById("priceTable");
+    const colEls = Array.from(document.querySelectorAll("#priceTable colgroup col"));
+    const thEls = Array.from(document.querySelectorAll("#priceTable thead th[data-key]"));
+
+    function loadColWidths() {
+      let saved = null;
+      try { saved = JSON.parse(localStorage.getItem(COL_WIDTH_KEY) || "null"); } catch (_) {}
+      return COLUMNS.map((c) => {
+        const v = saved ? Number(saved[c.key]) : NaN;
+        return Number.isFinite(v) && v >= COL_MIN_WIDTH
+          ? Math.min(Math.round(v), COL_MAX_WIDTH)
+          : DEFAULT_COL_WIDTHS[c.key];
+      });
+    }
+
+    let colWidths = loadColWidths();
+
+    function saveColWidths() {
+      try {
+        const obj = {};
+        COLUMNS.forEach((c, i) => { obj[c.key] = Math.round(colWidths[i]); });
+        localStorage.setItem(COL_WIDTH_KEY, JSON.stringify(obj));
+      } catch (_) {}
+    }
+
+    function paintColWidths() {
+      const total = colWidths.reduce((s, w) => s + w, 0);
+      colEls.forEach((col, i) => { col.style.width = `${colWidths[i]}px`; });
+      // 표 폭을 열 폭 합계로 고정해야 브라우저가 지정한 너비를 늘려 버리지 않습니다.
+      tableEl.style.width = `${total}px`;
+    }
+
+    paintColWidths();
+
+    // 글자 폭을 재는 데는 화면에 안 보이는 canvas가 가장 정확하고 빠릅니다.
+    const measureCtx = document.createElement("canvas").getContext("2d");
+
+    function fontOf(el) {
+      const cs = getComputedStyle(el);
+      return `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+    }
+
+    function textPx(text, font) {
+      if (!measureCtx || !text) return 0;
+      measureCtx.font = font;
+      return measureCtx.measureText(text).width;
+    }
+
+    // 그 열(머리글 + 지금 화면의 모든 행)에 맞는 폭. 내용이 없으면 기본 폭.
+    function fitWidthOf(index) {
+      const th = thEls[index];
+      const label = th.childNodes[0] ? th.childNodes[0].textContent.trim() : "";
+      const thStyle = getComputedStyle(th);
+      const padding = (parseFloat(thStyle.paddingLeft) || 0) + (parseFloat(thStyle.paddingRight) || 0);
+      let widest = textPx(label, fontOf(th)) + 16; // 정렬 표시(↕·▲·▼)가 들어갈 자리
+      let hasContent = false;
+      for (const row of tbody.rows) {
+        const cell = row.cells[index];
+        if (!cell || cell.colSpan > 1) continue; // "내역 없음" 한 줄짜리 행은 건너뜀
+        const text = (cell.textContent || "").trim();
+        if (!text) continue;
+        hasContent = true;
+        const w = textPx(text, fontOf(cell));
+        if (w > widest) widest = w;
+      }
+      const fit = hasContent
+        ? Math.ceil(widest + padding + 3)
+        : DEFAULT_COL_WIDTHS[COLUMNS[index].key];
+      return Math.min(COL_MAX_WIDTH, Math.max(COL_MIN_WIDTH, fit));
+    }
+
+    function autoFitColumn(index) {
+      const next = fitWidthOf(index);
+      if (next === colWidths[index]) return;
+      colWidths[index] = next;
+      paintColWidths();
+      saveColWidths();
+    }
+
+    thEls.forEach((th, index) => {
+      const label = th.childNodes[0] ? th.childNodes[0].textContent.trim() : "";
+      const handle = document.createElement("span");
+      handle.className = "col-resize";
+      handle.setAttribute("role", "separator");
+      handle.setAttribute("aria-orientation", "vertical");
+      handle.setAttribute("aria-label", `${label} 열 너비 조절 · 끌어서 조절, 두 번 누르면 내용에 맞춤`);
+      handle.title = "끌어서 너비 조절 · 두 번 누르면 내용에 맞춤";
+      th.appendChild(handle);
+
+      // 손잡이를 눌렀을 때 머리글 정렬이 같이 걸리지 않게 클릭을 여기서 막습니다.
+      handle.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); });
+      handle.addEventListener("dblclick", (e) => { e.preventDefault(); e.stopPropagation(); });
+
+      let dragging = false;
+      let moved = false;
+      let startX = 0;
+      let startW = 0;
+      let lastTapAt = 0;
+
+      handle.addEventListener("pointerdown", (e) => {
+        if (e.button !== undefined && e.button > 0) return; // 오른쪽·가운데 버튼은 무시
+        e.stopPropagation();
+        dragging = true;
+        moved = false;
+        startX = e.clientX;
+        startW = colWidths[index];
+        handle.classList.add("active");
+        document.documentElement.classList.add("col-resizing");
+        if (handle.setPointerCapture) {
+          try { handle.setPointerCapture(e.pointerId); } catch (_) {}
+        }
+      });
+
+      handle.addEventListener("pointermove", (e) => {
+        if (!dragging) return;
+        const dx = e.clientX - startX;
+        if (Math.abs(dx) > 2) moved = true;
+        const next = Math.round(Math.min(COL_MAX_WIDTH, Math.max(COL_MIN_WIDTH, startW + dx)));
+        if (next !== colWidths[index]) {
+          colWidths[index] = next;
+          paintColWidths();
+        }
+      });
+
+      function endDrag(e) {
+        if (!dragging) return;
+        dragging = false;
+        handle.classList.remove("active");
+        document.documentElement.classList.remove("col-resizing");
+        if (handle.releasePointerCapture && e && e.pointerId !== undefined) {
+          try { handle.releasePointerCapture(e.pointerId); } catch (_) {}
+        }
+        if (moved) {
+          saveColWidths();
+          lastTapAt = 0;
+          return;
+        }
+        // 끌지 않고 그냥 눌렀을 때: 짧은 사이에 두 번이면 자동 맞춤(마우스 더블클릭·손가락 더블탭)
+        const now = Date.now();
+        if (now - lastTapAt < 400) {
+          lastTapAt = 0;
+          autoFitColumn(index);
+        } else {
+          lastTapAt = now;
+        }
+      }
+
+      handle.addEventListener("pointerup", endDrag);
+      handle.addEventListener("pointercancel", endDrag);
+      handle.addEventListener("lostpointercapture", endDrag);
+    });
+
+    document.getElementById("resetColBtn").addEventListener("click", () => {
+      colWidths = COLUMNS.map((c) => DEFAULT_COL_WIDTHS[c.key]);
+      paintColWidths();
+      try { localStorage.removeItem(COL_WIDTH_KEY); } catch (_) {}
+    });
 
     function isEmptyValue(v) {
       if (v === null || v === undefined) return true;
