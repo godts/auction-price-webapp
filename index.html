@@ -13,6 +13,9 @@
       --primary: #1f7a4c;
       --primary-soft: #e7f4ed;
       --accent: #d97706;
+      --warn: #b45309;
+      --warn-soft: #fff4e6;
+      --warn-border: #f0d2a8;
       --border: #dfe6e0;
       --radius: 14px;
     }
@@ -295,6 +298,43 @@
       font-weight: 800;
       color: var(--primary);
     }
+    /* ── 이상치 표시 ──────────────────────────────────────────
+       총액을 단가로 넣었거나 자릿수를 잘못 넣은 값도 표에서는 숨기지 않고
+       그대로 보여 주되, 경락가 옆에 '이상치' 배지와 설명을 답니다. */
+    tr.outlier-row td { background: #fffbf5; }
+    tr.outlier-row td:first-child { box-shadow: inset 3px 0 0 var(--warn); }
+    .price-cell .price-val { font-weight: 800; color: var(--primary); }
+    /* 배지가 경락가 옆에 들어갈 자리가 없으면 다음 줄로 내려가 잘리지 않게 합니다. */
+    tr.outlier-row .price-cell { white-space: normal; line-height: 1.35; }
+    .outlier-badge {
+      display: inline-block;
+      margin-left: 4px;
+      padding: 1px 5px;
+      border: 1px solid var(--warn-border);
+      border-radius: 999px;
+      background: var(--warn-soft);
+      color: var(--warn);
+      font-size: 10px;
+      font-weight: 800;
+      line-height: 1.4;
+      vertical-align: 1px;
+      cursor: help;
+      white-space: nowrap;
+    }
+    .outlier-badge:focus-visible { outline: 2px solid var(--warn); outline-offset: 1px; }
+    .outlier-note {
+      display: none;
+      margin: 0 0 12px;
+      padding: 9px 11px;
+      border: 1px solid var(--warn-border);
+      border-radius: 10px;
+      background: var(--warn-soft);
+      color: #8a4b12;
+      font-size: 12.5px;
+      line-height: 1.5;
+    }
+    .outlier-note.show { display: block; }
+    .outlier-note b { color: var(--warn); }
     .empty {
       text-align: center;
       padding: 28px 12px;
@@ -313,6 +353,10 @@
       font-size: 13px;
       display: none;
       z-index: 50;
+      max-width: min(92vw, 520px);
+      text-align: center;
+      line-height: 1.45;
+      white-space: normal;
     }
     @media (max-width: 640px) {
       .filters { grid-template-columns: 1fr; }
@@ -393,6 +437,8 @@
         <div class="stat-note" id="qtyNote">-</div>
       </div>
     </section>
+
+    <p class="outlier-note" id="outlierNote" role="status" aria-live="polite"></p>
 
     <section class="panel">
       <div class="toolbar">
@@ -748,7 +794,7 @@
       tbody.innerHTML = rows
         .map(
           (r) => `
-          <tr>
+          <tr${r.outlier ? ' class="outlier-row"' : ""}>
             <td>${(r.sbidtime || "").slice(11, 16) || r.sbidtime}</td>
             <td>${r.whsalname}</td>
             <td>${r.cmpname}</td>
@@ -756,7 +802,11 @@
             <td>${r.sanname}</td>
             <td>${r.std}</td>
             <td class="num">${fmt(r.qty)}</td>
-            <td class="num price">${fmt(r.cost)}원</td>
+            <td class="num price price-cell"><span class="price-val">${fmt(r.cost)}원</span>${
+              r.outlier
+                ? `<span class="outlier-badge" role="button" tabindex="0" title="${esc(outlierTip(r))}" aria-label="이상치 — 설명 보기">이상치</span>`
+                : ""
+            }</td>
           </tr>`
         )
         .join("");
@@ -775,6 +825,70 @@
 
     function fmt(n) {
       return Number(n || 0).toLocaleString("ko-KR");
+    }
+
+    function esc(s) {
+      return String(s == null ? "" : s)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    // ── 이상치(자릿수·총액 입력 오타 의심) 판별 ──────────────────────
+    // 품목마다 가격대가 달라 고정 금액으로 자를 수 없습니다. 그래서 '같은 품목·같은 규격'의
+    // 지금 거래들 안에서 중앙값을 내어 비교합니다. 중앙값은 값 몇 개에 흔들리지 않아
+    // 255,000원 같은 값이 기준을 끌어올리지 않습니다.
+    //   · 같은 품목·규격 거래가 8건 이상일 때만 판정합니다(표본이 적으면 기준이 못 됩니다).
+    //   · 그 중앙값의 4배를 넘으면 이상치로 봅니다. 2026-11-28 딸기 검증:
+    //     255,000원(중앙값 25,000원의 10.2배)·185,000원(7.4배)·113,000원(5.4배)이 걸리고,
+    //     정상 최고가인 2kg 상자 54,000원·0.5kg 상자 21,000원은 걸리지 않았습니다.
+    //     쥬키니는 최고가(10kg 44,000원)가 중앙값의 1.6배라 한 건도 걸리지 않았습니다.
+    //   · 등급 표기 (특)·(상)는 같은 규격으로 묶습니다(가격 차가 등급 안에서 2배 안쪽).
+    //   · 낮은 쪽은 걸지 않습니다. 쥬키니 10kg 2,000원처럼 실제로 낮은 등급·처분 물량이 있어 오탐이 됩니다.
+    const OUTLIER_FACTOR = 4;
+    const OUTLIER_MIN_ROWS = 8;
+
+    function median(values) {
+      const a = values.filter((v) => Number.isFinite(v)).sort((x, y) => x - y);
+      if (!a.length) return null;
+      const mid = a.length >> 1;
+      return a.length % 2 ? a[mid] : (a[mid - 1] + a[mid]) / 2;
+    }
+
+    // 등급 표기 '(특)·(상)'를 빼고 비교하기 위한 규격 이름
+    function specKeyOf(std) {
+      return String(std || "").replace(/\([^)]*\)/g, "").replace(/\s+/g, " ").trim();
+    }
+
+    function markOutliers(rows) {
+      const groups = new Map();
+      rows.forEach((r, i) => {
+        if (!(Number(r.cost) > 0)) return;
+        const key = `${r.smallname}·${specKeyOf(r.std)}`;
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(i);
+      });
+
+      rows.forEach((r) => { r.outlier = null; });
+
+      groups.forEach((idxs, key) => {
+        if (idxs.length < OUTLIER_MIN_ROWS) return;
+        const base = median(idxs.map((i) => Number(rows[i].cost)));
+        if (!(base > 0)) return;
+        idxs.forEach((i) => {
+          const ratio = Number(rows[i].cost) / base;
+          if (ratio > OUTLIER_FACTOR) {
+            rows[i].outlier = { ratio, base, group: key, count: idxs.length };
+          }
+        });
+      });
+    }
+
+    function outlierTip(r) {
+      const o = r.outlier;
+      if (!o) return "";
+      return `이상치 의심: ${fmt(r.cost)}원 — 같은 품목·규격(${o.group}) ${fmt(o.count)}건의 중앙값 ${fmt(Math.round(o.base))}원의 ${o.ratio.toFixed(1)}배입니다. 자릿수나 총액을 잘못 넣은 값으로 보여 최고가·평균가 집계에서 뺐습니다(표에는 그대로 표시).`;
     }
 
     async function loadPrices() {
@@ -816,14 +930,22 @@
 
     function render(rows, item) {
       lastRows = rows;
+      markOutliers(rows);
+      const outliers = rows.filter((r) => r.outlier);
+      const normalRows = rows.filter((r) => !r.outlier);
+      // 요약 카드는 이상치를 뺀 정상 거래로 계산합니다. 전부 이상치면 어쩔 수 없이 전체로 계산.
+      const statRows = normalRows.length ? normalRows : rows;
+      const noteEl = document.getElementById("outlierNote");
+
       const title = document.getElementById("resultTitle");
       const moreThanShown = lastTotal > rows.length;
       title.textContent = moreThanShown
         ? `${item || "전체"} 경락 내역 (전체 ${fmt(lastTotal)}건 중 최신 ${rows.length}건)`
         : `${item || "전체"} 경락 내역 (${rows.length}건)`;
-      document.getElementById("avgNote").textContent = moreThanShown
-        ? `표시된 ${rows.length}건 기준`
-        : "선택 조건 기준";
+      const basis = moreThanShown ? `표시된 ${rows.length}건 기준` : "선택 조건 기준";
+      document.getElementById("avgNote").textContent = outliers.length
+        ? `${basis} · 이상치 ${outliers.length}건 제외`
+        : basis;
 
       if (!rows.length) {
         document.getElementById("avgPrice").textContent = "-";
@@ -831,12 +953,15 @@
         document.getElementById("totalQty").textContent = "0건";
         document.getElementById("maxNote").textContent = "-";
         document.getElementById("qtyNote").textContent = "-";
+        noteEl.textContent = "";
+        noteEl.classList.remove("show");
         paintRows();
         return;
       }
 
-      const avg = Math.round(rows.reduce((s, r) => s + Number(r.cost || 0), 0) / rows.length);
-      const maxRow = rows.reduce((a, b) => (Number(b.cost) > Number(a.cost) ? b : a), rows[0]);
+      const avg = Math.round(statRows.reduce((s, r) => s + Number(r.cost || 0), 0) / statRows.length);
+      const maxRow = statRows.reduce((a, b) => (Number(b.cost) > Number(a.cost) ? b : a), statRows[0]);
+      // 물량은 가격과 무관한 실제 수량이라 이상치 행도 함께 더합니다.
       const qtySum = rows.reduce((s, r) => s + Number(r.qty || 0), 0);
 
       document.getElementById("avgPrice").textContent = `${fmt(avg)}원`;
@@ -846,6 +971,22 @@
       document.getElementById("qtyNote").textContent = moreThanShown
         ? `총 ${fmt(qtySum)}상자 · 전체 ${fmt(lastTotal)}건`
         : `총 ${fmt(qtySum)}상자`;
+
+      if (outliers.length) {
+        const shown = outliers
+          .slice()
+          .sort((a, b) => Number(b.cost) - Number(a.cost))
+          .slice(0, 3)
+          .map((r) => `${r.whsalname} ${r.std} ${fmt(r.cost)}원`)
+          .join(", ");
+        noteEl.innerHTML = `이상치 <b>${outliers.length}건</b>은 최고가·평균가 집계에서 뺐습니다 — ${esc(shown)}${
+          outliers.length > 3 ? " 등" : ""
+        }. 표에서는 지우지 않고 경락가 옆에 <b>이상치</b> 배지로 표시했습니다(배지를 누르면 이유가 나옵니다).`;
+        noteEl.classList.add("show");
+      } else {
+        noteEl.textContent = "";
+        noteEl.classList.remove("show");
+      }
 
       paintRows();
     }
@@ -882,16 +1023,46 @@
     document.getElementById("copyBtn").addEventListener("click", async () => {
       if (!lastRows.length) return;
       const item = itemInput.value.trim() || "전체";
-      const avg = Math.round(lastRows.reduce((s, r) => s + Number(r.cost || 0), 0) / lastRows.length);
-      const maxRow = lastRows.reduce((a, b) => (Number(b.cost) > Number(a.cost) ? b : a), lastRows[0]);
-      const text = `[${dateInput.value} ${item} 경락가 요약]\n· 평균: ${fmt(avg)}원\n· 최고: ${fmt(maxRow.cost)}원 (${maxRow.whsalname} · ${maxRow.std})\n· 조회: ${lastRows.length}건`;
+      const normals = lastRows.filter((r) => !r.outlier);
+      const statRows = normals.length ? normals : lastRows;
+      const avg = Math.round(statRows.reduce((s, r) => s + Number(r.cost || 0), 0) / statRows.length);
+      const maxRow = statRows.reduce((a, b) => (Number(b.cost) > Number(a.cost) ? b : a), statRows[0]);
+      const excluded = lastRows.length - normals.length;
+      const text = `[${dateInput.value} ${item} 경락가 요약]\n· 평균: ${fmt(avg)}원\n· 최고: ${fmt(maxRow.cost)}원 (${maxRow.whsalname} · ${maxRow.std})\n· 조회: ${lastRows.length}건${
+        excluded ? `\n· 이상치 ${excluded}건 제외` : ""
+      }`;
       try {
         await navigator.clipboard.writeText(text);
         const t = document.getElementById("toast");
+        t.textContent = "복사되었습니다";
         t.style.display = "block";
         setTimeout(() => (t.style.display = "none"), 1800);
       } catch (_) {}
     });
+
+    // 경락가 옆 '이상치' 배지를 누르면 그 이유를 잠깐 띄웁니다(손가락 화면에는 마우스 오버가 없어서).
+    let badgeTimer = 0;
+    function showOutlierTip(el) {
+      const tip = el.getAttribute("title");
+      if (!tip) return;
+      const t = document.getElementById("toast");
+      t.textContent = tip;
+      t.style.display = "block";
+      clearTimeout(badgeTimer);
+      badgeTimer = setTimeout(() => (t.style.display = "none"), 4200);
+    }
+    tbody.addEventListener("click", (e) => {
+      const badge = e.target.closest(".outlier-badge");
+      if (badge) showOutlierTip(badge);
+    });
+    tbody.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      const badge = e.target.closest(".outlier-badge");
+      if (!badge) return;
+      e.preventDefault();
+      showOutlierTip(badge);
+    });
+
 
     loadPrices();
   </script>
