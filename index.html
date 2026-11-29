@@ -3,8 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>실시간 농산물 경락가 검색</title>
-  <meta name="description" content="전국 공영도매시장 실시간 경매·경락가를 품목별로 검색하는 웹앱" />
+  <title>농산물경매가</title>
+  <meta name="description" content="전국 공영도매시장 실시간 경매·경락가를 품목별로 검색하는 농산물경매가 웹앱" />
+  <meta name="application-name" content="농산물경매가" />
+  <meta name="apple-mobile-web-app-title" content="농산물경매가" />
   <meta name="theme-color" content="#1f7a4c" />
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" href="favicon.ico" sizes="any" />
@@ -12,17 +14,17 @@
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
   <meta property="og:type" content="website" />
-  <meta property="og:site_name" content="경락가" />
-  <meta property="og:title" content="실시간 농산물 경락가" />
-  <meta property="og:description" content="전국 공영도매시장 경매 결과를 품목별로 바로 조회하는 실시간 경락가 검색" />
+  <meta property="og:site_name" content="농산물경매가" />
+  <meta property="og:title" content="농산물경매가" />
+  <meta property="og:description" content="전국 공영도매시장 경매 결과를 품목별로 바로 조회하는 실시간 농산물 경매·경락가 검색" />
   <meta property="og:url" content="https://auction.jacobtalktoyou.com/" />
   <meta property="og:image" content="https://auction.jacobtalktoyou.com/og-image.png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
-  <meta property="og:image:alt" content="실시간 농산물 경락가" />
+  <meta property="og:image:alt" content="농산물경매가 — 신선한 농산물 한 바구니" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="실시간 농산물 경락가" />
-  <meta name="twitter:description" content="전국 공영도매시장 경매 결과를 품목별로 바로 조회하는 실시간 경락가 검색" />
+  <meta name="twitter:title" content="농산물경매가" />
+  <meta name="twitter:description" content="전국 공영도매시장 경매 결과를 품목별로 바로 조회하는 실시간 농산물 경매·경락가 검색" />
   <meta name="twitter:image" content="https://auction.jacobtalktoyou.com/og-image.png" />
   <style>
     :root {
@@ -111,6 +113,55 @@
     .input:focus {
       outline: 2px solid var(--primary);
       border-color: var(--primary);
+    }
+    /* ── 입력창 지우기(×) 버튼 ──────────────────────────
+       품목·산지 입력창 안쪽 오른쪽 끝에 놓입니다. 글자가 들어 있거나
+       입력창을 누르고 있으면 나타나고, 누르면 입력값을 한 번에 비웁니다.
+       글자와 겹치지 않도록 입력창 오른쪽에 자리를 비워 둡니다. */
+    .field {
+      position: relative;
+      min-width: 0;
+    }
+    .field .input {
+      padding-right: 44px;
+    }
+    .field .clear-btn {
+      position: absolute;
+      top: 50%;
+      right: 7px;
+      transform: translateY(-50%);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      width: 30px;
+      height: 30px;
+      padding: 0;
+      border: 0;
+      border-radius: 50%;
+      background: #e6ebe6;
+      color: #4b5a4f;
+      font-size: 17px;
+      font-weight: 700;
+      line-height: 1;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+      transition: background-color 0.12s ease, color 0.12s ease;
+    }
+    .field.has-value .clear-btn,
+    .field:focus-within .clear-btn {
+      display: flex;
+    }
+    .field .clear-btn:hover {
+      background: #d5ded6;
+      color: var(--text);
+    }
+    .field .clear-btn:active {
+      background: #c6d2c8;
+    }
+    .field .clear-btn:focus-visible {
+      outline: 2px solid var(--primary);
+      outline-offset: 1px;
     }
     .btn {
       border: 0;
@@ -395,6 +446,8 @@
     @media (max-width: 640px) {
       .filters { grid-template-columns: 1fr; }
       .stats { grid-template-columns: 1fr; }
+      /* 손가락으로 누르기 편하도록 × 버튼을 조금 크게 */
+      .field .clear-btn { width: 34px; height: 34px; right: 5px; font-size: 18px; }
       /* 손가락으로 누르기 편하도록 머리글 터치 영역을 넓힘 */
       th.sortable { padding-top: 12px; padding-bottom: 12px; }
       th .sort-ind { width: 13px; font-size: 11px; }
@@ -409,7 +462,7 @@
   <div class="wrap">
     <header>
       <div>
-        <h1>🥬 실시간 농산물 경락가 검색</h1>
+        <h1>🧺 농산물경매가</h1>
         <p class="sub" id="subtitle">전국 공영도매시장 경락 시세를 품목·시장·산지별로 바로 확인하세요.</p>
       </div>
       <span class="badge demo" id="modeBadge">샘플 데이터</span>
@@ -417,7 +470,10 @@
 
     <section class="panel">
       <div class="search-row">
-        <input id="itemInput" class="input" type="text" placeholder="품목명 입력 (예: 쥬키니호박, 딸기, 애호박)" value="쥬키니호박" />
+        <div class="field">
+          <input id="itemInput" class="input" type="text" placeholder="품목명 입력 (예: 쥬키니호박, 딸기, 애호박)" value="" autocomplete="off" />
+          <button class="clear-btn" type="button" aria-label="품목 검색어 지우기" title="검색어 지우기">×</button>
+        </div>
         <button id="searchBtn" class="btn" type="button">검색</button>
       </div>
       <div class="filters">
@@ -431,10 +487,13 @@
           <option value="250001">대전오정</option>
           <option value="240001">광주각화</option>
         </select>
-        <input id="originInput" class="input" type="text" placeholder="산지 필터 (예: 논산)" />
+        <div class="field">
+          <input id="originInput" class="input" type="text" placeholder="산지 필터 (예: 논산)" value="" autocomplete="off" />
+          <button class="clear-btn" type="button" aria-label="산지 입력 지우기" title="산지 입력 지우기">×</button>
+        </div>
       </div>
       <div class="chips" id="quickChips">
-        <button class="chip active" data-item="쥬키니호박">쥬키니호박</button>
+        <button class="chip" data-item="쥬키니호박">쥬키니호박</button>
         <button class="chip" data-item="애호박">애호박</button>
         <button class="chip" data-item="딸기">딸기</button>
         <button class="chip" data-item="방울토마토">방울토마토</button>
@@ -542,6 +601,31 @@
 
     let lastRows = [];
     let lastTotal = 0;
+
+    // ── 입력창 지우기(×) 버튼 ────────────────────────────────
+    // 품목·산지 입력창에 글자가 들어 있으면 오른쪽 끝에 × 버튼이 나타나고
+    // (입력 중에도 보입니다), 누르면 입력값을 한 번에 비우고 바로 다시 조회합니다.
+    // 누른 뒤에도 키보드와 커서는 그 입력창에 그대로 남습니다.
+    function setupClearButton(input, onCleared) {
+      const field = input.parentElement;
+      const btn = field ? field.querySelector(".clear-btn") : null;
+      const sync = () => field && field.classList.toggle("has-value", input.value !== "");
+      input.addEventListener("input", sync);
+      input.addEventListener("change", sync);
+      if (btn) {
+        // 마우스로 눌러도 입력창의 커서가 유지되게
+        btn.addEventListener("mousedown", (e) => e.preventDefault());
+        btn.addEventListener("click", () => {
+          if (!input.value) { input.focus(); return; } // 빈 입력창이면 조회를 다시 하지 않습니다
+          input.value = "";
+          sync();
+          input.focus();
+          if (onCleared) onCleared();
+        });
+      }
+      sync();
+      return sync;
+    }
 
     // ── 행 클릭 하이라이트 ────────────────────────────────────
     // 한 행(거래 한 건)을 누르면 그 행에 강조색이 남습니다. 다른 행을 누르면 옮겨 가고,
@@ -1053,6 +1137,21 @@
     dateInput.addEventListener("change", loadPrices);
     originInput.addEventListener("input", loadPrices);
 
+    const syncItemClear = setupClearButton(itemInput, () => {
+      document.querySelectorAll(".chip").forEach((c) => c.classList.remove("active"));
+      loadPrices();
+    });
+    setupClearButton(originInput, loadPrices);
+
+    // 직접 입력한 품목명과 빠른 선택(칩)을 맞춰 둡니다 — 같은 품목이면 칩이 켜지고,
+    // 다른 말을 쓰거나 비우면 칩 선택도 함께 풀립니다.
+    itemInput.addEventListener("input", () => {
+      const v = itemInput.value.trim();
+      document.querySelectorAll(".chip").forEach((c) => {
+        c.classList.toggle("active", v !== "" && c.dataset.item === v);
+      });
+    });
+
     // 열 머리글 클릭·키보드로 정렬 (검색·필터를 다시 해도 선택한 정렬이 유지됩니다)
     const thead = document.querySelector("thead");
     thead.addEventListener("click", (e) => {
@@ -1073,6 +1172,7 @@
       document.querySelectorAll(".chip").forEach((c) => c.classList.remove("active"));
       btn.classList.add("active");
       itemInput.value = btn.dataset.item;
+      syncItemClear();
       loadPrices();
     });
 
