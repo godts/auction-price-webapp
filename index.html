@@ -443,6 +443,49 @@
       line-height: 1.45;
       white-space: normal;
     }
+    /* ── 맨 위로 버튼 ────────────────────────────────────────
+       표를 길게 내려볼 때 화면 오른쪽 아래에 떠 있다가, 누르면 화면 제일 위로
+       부드럽게 올라갑니다. 맨 위(240px 이내)에 있을 때는 숨깁니다.
+       손가락으로 누르기 쉽게 52×52px로 두고, 아이폰 홈 바(안전 영역)를 피합니다. */
+    .to-top {
+      position: fixed;
+      right: 20px;
+      bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 52px;
+      height: 52px;
+      padding: 0;
+      border: 0;
+      border-radius: 50%;
+      background: var(--primary);
+      color: #fff;
+      font-size: 21px;
+      font-weight: 700;
+      line-height: 1;
+      cursor: pointer;
+      box-shadow: 0 3px 10px rgba(18, 60, 38, 0.28), 0 1px 3px rgba(18, 60, 38, 0.2);
+      opacity: 0;
+      visibility: hidden;
+      transform: translateY(8px);
+      transition: opacity 0.18s ease, transform 0.18s ease, visibility 0.18s ease, background-color 0.12s ease;
+      z-index: 40;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+    }
+    .to-top.show {
+      opacity: 1;
+      visibility: visible;
+      transform: translateY(0);
+    }
+    .to-top:hover { background: #196240; }
+    .to-top:active { background: #144d33; transform: translateY(0) scale(0.96); }
+    .to-top:focus-visible { outline: 2px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 4px var(--primary); }
+    @media (prefers-reduced-motion: reduce) {
+      .to-top { transition: opacity 0.01s linear; }
+      .to-top.show { transform: none; }
+    }
     @media (max-width: 640px) {
       .filters { grid-template-columns: 1fr; }
       .stats { grid-template-columns: 1fr; }
@@ -573,6 +616,8 @@
       </div>
     </section>
   </div>
+
+  <button id="toTopBtn" class="to-top" type="button" aria-label="맨 위로" title="맨 위로"><span aria-hidden="true">↑</span></button>
 
   <div class="toast" id="toast">복사되었습니다</div>
 
@@ -1232,6 +1277,37 @@
       showOutlierTip(badge);
     });
 
+    // ── 맨 위로 버튼 ────────────────────────────────────────
+    // 표를 아래로 길게 내려보면 화면 오른쪽 아래에 버튼이 떠오르고,
+    // 누르면 화면 제일 위로 부드럽게 올라갑니다. 맨 위에 있으면 숨깁니다.
+    (function setupToTop() {
+      const btn = document.getElementById("toTopBtn");
+      if (!btn) return;
+      const SHOW_AFTER = 240;   // 이만큼 내려가면 나타납니다
+      const MIN_SCROLL = 200;   // 내려갈 여지가 이보다 적으면(짧은 화면) 띄우지 않습니다
+      let ticking = false;
+      const sync = () => {
+        ticking = false;
+        const y = window.scrollY || window.pageYOffset || document.documentElement.scrollTop || 0;
+        const scrollable = Math.max(0, (document.documentElement.scrollHeight || 0) - window.innerHeight);
+        btn.classList.toggle("show", y > SHOW_AFTER && scrollable > MIN_SCROLL);
+      };
+      window.addEventListener("scroll", () => {
+        if (ticking) return;
+        ticking = true;
+        requestAnimationFrame(sync);
+      }, { passive: true });
+      window.addEventListener("resize", sync);
+      btn.addEventListener("click", () => {
+        const reduce = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+        const behavior = reduce ? "auto" : "smooth";
+        window.scrollTo({ top: 0, behavior });
+        // 혹시 표 쪽 상자가 따로 세로 스크롤돼 있었어도 함께 올립니다
+        const wrap = document.querySelector(".table-wrap");
+        if (wrap && wrap.scrollTop > 0) wrap.scrollTo({ top: 0, behavior });
+      });
+      sync();
+    })();
 
     loadPrices();
   </script>
