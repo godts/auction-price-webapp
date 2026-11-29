@@ -521,14 +521,53 @@
       </div>
       <div class="filters">
         <input id="dateInput" class="input" type="date" />
-        <select id="marketSelect" class="input">
+        <!-- 전국 공영도매시장 32곳. 코드·이름은 공공데이터포털 「전국 공영도매시장 실시간 경매정보」
+             (katRealTime2)의 whsl_mrkt_cd·whsl_mrkt_nm 실제 응답값 그대로입니다(2026-11-29 확인).
+             ※ 울산은 380101이 아니라 380201이고, 380101은 창원팔용입니다. -->
+        <select id="marketSelect" class="input" aria-label="도매시장 선택">
           <option value="">전체 도매시장</option>
-          <option value="110001">서울가락</option>
-          <option value="380101">울산</option>
-          <option value="210001">부산엄궁</option>
-          <option value="210009">부산반여</option>
-          <option value="250001">대전오정</option>
-          <option value="240001">광주각화</option>
+          <optgroup label="서울·인천·경기">
+            <option value="110001">서울가락</option>
+            <option value="110008">서울강서</option>
+            <option value="230001">인천남촌</option>
+            <option value="230003">인천삼산</option>
+            <option value="310101">수원</option>
+            <option value="310401">안양</option>
+            <option value="310901">안산</option>
+            <option value="311201">구리</option>
+          </optgroup>
+          <optgroup label="대전·충청">
+            <option value="250001">대전오정</option>
+            <option value="250003">대전노은</option>
+            <option value="330101">청주</option>
+            <option value="330201">충주</option>
+            <option value="340101">천안</option>
+          </optgroup>
+          <optgroup label="광주·전라">
+            <option value="240001">광주각화</option>
+            <option value="240004">광주서부</option>
+            <option value="350101">전주</option>
+            <option value="350301">익산</option>
+            <option value="350402">정읍</option>
+            <option value="360301">순천</option>
+          </optgroup>
+          <optgroup label="부산·대구·울산·경상">
+            <option value="210001">부산엄궁</option>
+            <option value="210009">부산반여</option>
+            <option value="220001">대구북부</option>
+            <option value="380201">울산</option>
+            <option value="370101">포항</option>
+            <option value="370401">안동</option>
+            <option value="371501">구미</option>
+            <option value="380101">창원팔용</option>
+            <option value="380303">창원내서</option>
+            <option value="380401">진주</option>
+          </optgroup>
+          <optgroup label="강원">
+            <option value="320101">춘천</option>
+            <option value="320201">원주</option>
+            <option value="320301">강릉</option>
+          </optgroup>
         </select>
         <div class="field">
           <input id="originInput" class="input" type="text" placeholder="산지 필터 (예: 논산)" value="" autocomplete="off" />
@@ -623,7 +662,7 @@
 
   <script>
     const SAMPLE_DATA = [
-      { sbidtime: "2026-11-27 06:18", whsalcd: "380101", whsalname: "울산", cmpname: "울산원협", smallname: "쥬키니호박", sanname: "경상남도 진주시", std: "10kg 상자", qty: 18, cost: 34350 },
+      { sbidtime: "2026-11-27 06:18", whsalcd: "380201", whsalname: "울산", cmpname: "울산원협", smallname: "쥬키니호박", sanname: "경상남도 진주시", std: "10kg 상자", qty: 18, cost: 34350 },
       { sbidtime: "2026-11-27 05:52", whsalcd: "210001", whsalname: "부산엄궁", cmpname: "부산청과", smallname: "쥬키니호박", sanname: "충청남도 논산시", std: "10kg 상자", qty: 24, cost: 32000 },
       { sbidtime: "2026-11-27 05:40", whsalcd: "210009", whsalname: "부산반여", cmpname: "농협반여", smallname: "쥬키니호박", sanname: "경상남도 진주시", std: "10kg 상자", qty: 15, cost: 31750 },
       { sbidtime: "2026-11-27 04:55", whsalcd: "110001", whsalname: "서울가락", cmpname: "한국청과(주)", smallname: "쥬키니호박", sanname: "충청남도 논산시", std: "10kg 상자(특)", qty: 32, cost: 35900 },
