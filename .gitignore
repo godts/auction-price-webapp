@@ -8,3 +8,10 @@ node_modules/
 
 # OS
 .DS_Store
+
+# Cloudflare Pages 배포 산출물
+dist/
+
+.env
+.dev.vars
+.wrangler/
