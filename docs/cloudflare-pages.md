@@ -1,0 +1,53 @@
+# Cloudflare Pages 배포
+
+2026-11-29에 Vercel에서 Cloudflare Pages로 옮겼습니다.
+
+## 주소
+
+| 구분 | 주소 |
+| --- | --- |
+| 실제 서비스 | https://auction.jacobtalktoyou.com |
+| Pages 기본 주소 | https://auction-price-webapp.pages.dev |
+| Vercel(백업) | https://auction-price-webapp.vercel.app |
+
+- Cloudflare 프로젝트 이름: `auction-price-webapp` (프로덕션 브랜치 `main`)
+- Cloudflare Account ID: `fc93ddf7298f3ed227691850ba27e1a4`
+- DNS: 가비아(`jacobtalktoyou.com`)의 `auction` CNAME → `auction-price-webapp.pages.dev.` (TTL 600)
+- SSL 인증서는 Cloudflare가 자동 발급·갱신합니다.
+
+## 구조
+
+- 화면 파일은 저장소 루트에 그대로 있습니다(`index.html`, `manifest.json`, 아이콘, `og-image.png`).
+- API는 Cloudflare Pages Functions인 `functions/api/auction.js`가 `/api/auction`으로 응답합니다.
+  Vercel용 `api/auction.js`는 백업 경로로 남겨 두었습니다(화면은 상대경로 `/api/auction`만 호출).
+- `scripts/build-static.sh`가 배포용 `dist/`를 만듭니다. `.env`·`.git`·`api/`는 `dist/`에 들어가지 않습니다.
+
+## 환경변수
+
+Cloudflare 대시보드 → Workers & Pages → `auction-price-webapp` → Settings → Variables and Secrets
+(프로덕션·프리뷰 모두):
+
+- `DATA_GO_KR_SERVICE_KEY` (secret) — 공공데이터포털 인증키
+- `MAFRA_API_KEY` (secret) — 같은 값(코드 호환용)
+
+로컬 개발용 값은 저장소에 커밋하지 않는 `.env`에 둡니다.
+
+## 수동 배포
+
+```bash
+cd projects/auction-price-webapp
+./scripts/build-static.sh
+CLOUDFLARE_API_TOKEN=<Pages 편집 권한 토큰> \
+CLOUDFLARE_ACCOUNT_ID=fc93ddf7298f3ed227691850ba27e1a4 \
+npx wrangler pages deploy dist --project-name=auction-price-webapp --branch=main
+```
+
+`--branch=main`이면 프로덕션 배포가 됩니다(그 외 브랜치는 프리뷰 주소).
+
+## 자동배포 상태
+
+`.github/workflows/cloudflare-pages.yml`이 준비되어 있지만 아직 저장소에 올리지 않았습니다.
+GitHub 앱 권한(`workflows`, `secrets`)이 없어 푸시·시크릿 등록이 막혀 있어서, 아래 중 하나가 필요합니다.
+
+1. GitHub 저장소 Settings → Secrets and variables → Actions 에 `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` 추가 + 워크플로 파일을 GitHub 화면에서 직접 추가
+2. Cloudflare Pages 대시보드에서 GitHub 저장소를 연결(GitHub 로그인 필요) — 이후 푸시하면 자동 배포
