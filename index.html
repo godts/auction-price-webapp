@@ -707,6 +707,11 @@
     let lastRows = [];
     let lastTotal = 0;
 
+    // 검색어(품목명·산지)가 모두 비어 있는 대기 화면인지.
+    // 대기 화면에서는 표 아래에 "내역 없음"이 아니라 입력 안내를 보여 줍니다.
+    let isIdle = true;
+    const IDLE_HINT = "품목명이나 산지를 입력하거나 위 추천 품목을 눌러 조회하세요.";
+
     // ── 통신 상태와 화면 값 유지 ──────────────────────────────
     // 한 번 화면에 나온 값은 통신이 끊겨도 지우지 않습니다. 새 응답을 받았을 때만 갈아끼웁니다.
     //   hasShownResult : 화면에 결과를 한 번이라도 그렸는지(0건 결과도 그린 것으로 봅니다)
@@ -1125,7 +1130,9 @@
       updateSortIndicators();
       const rows = sortRows(lastRows);
       if (!rows.length) {
-        tbody.innerHTML = `<tr><td colspan="8" class="empty">조건에 맞는 경락 내역이 없습니다.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="8" class="empty">${
+          isIdle ? IDLE_HINT : "조건에 맞는 경락 내역이 없습니다."
+        }</td></tr>`;
         paintedRowKeys = [];
         return;
       }
@@ -1239,6 +1246,13 @@
     async function loadPrices() {
       const cond = condOfInputs();
 
+      // 품목명·산지가 둘 다 비어 있으면 조회하지 않습니다.
+      // (전국 모든 품목이 섞인 1,000건의 "평균 경락가"는 의미가 없습니다.)
+      if (!cond.item && !cond.origin) {
+        showIdleState();
+        return;
+      }
+
       // 이전에 낸 요청은 버립니다(느린 응답이 최신 결과를 덮어쓰지 않게).
       const seq = ++requestSeq;
       if (activeController) {
@@ -1349,6 +1363,42 @@
       render(rows, cond.item);
     }
 
+    // ── 검색어 없음(대기) 화면 ────────────────────────────────────
+    // 품목명·산지가 모두 비어 있으면 API를 부르지 않고 아래 영역을 비웁니다.
+    // 예전에 받아 둔 값과 안내문을 지우고, 아직 처리되지 않은 이전 요청의 응답도
+    // 늦게 도착해 표를 채우지 못하도록 요청 순번을 올려 버립니다.
+    function showIdleState() {
+      requestSeq++;
+      if (activeController) {
+        try { activeController.abort(); } catch (_) {}
+        activeController = null;
+      }
+      hasShownResult = false;
+      shownCond = null;
+      shownAt = 0;
+      lastRows = [];
+      lastTotal = 0;
+      selectedRowKey = null;
+      paintedRowKeys = [];
+      isIdle = true;
+
+      setBadge("조회 대기", "live");
+      clearStaleNotice();
+      const noteEl = document.getElementById("outlierNote");
+      noteEl.textContent = "";
+      noteEl.classList.remove("show");
+
+      document.getElementById("resultTitle").textContent = "경락 내역";
+      document.getElementById("avgPrice").textContent = "-";
+      document.getElementById("avgNote").textContent = "품목·산지 입력 후 조회";
+      document.getElementById("maxPrice").textContent = "-";
+      document.getElementById("maxNote").textContent = "-";
+      document.getElementById("totalQty").textContent = "0건";
+      document.getElementById("qtyNote").textContent = "-";
+
+      paintRows(); // lastRows가 비어 있으므로 입력 안내 한 줄만 그려집니다
+    }
+
     // 통신에 실패한 첫 화면에서만 쓰는 대체 데이터(예전과 같은 조건별 샘플)
     function sampleRows(cond) {
       return SAMPLE_DATA.filter((r) => {
@@ -1360,6 +1410,7 @@
     }
 
     function render(rows, item) {
+      isIdle = false;
       lastRows = rows;
       markOutliers(rows);
       const outliers = rows.filter((r) => r.outlier);
