@@ -445,6 +445,17 @@
       color: var(--muted);
       font-size: 14px;
     }
+    /* 결과가 없을 때(대기·0건) 표 대신 보여 주는 안내 — 좁은 화면에서도 글자가 잘리지 않게 */
+    .empty-state {
+      display: none;
+      margin: 0;
+      padding: 26px 10px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.6;
+    }
+    .empty-state.show { display: block; }
     .toast {
       position: fixed;
       bottom: 20px;
@@ -674,6 +685,7 @@
           <tbody id="tbody"></tbody>
         </table>
       </div>
+      <p class="empty-state" id="emptyState" role="status" aria-live="polite"></p>
     </section>
   </div>
 
@@ -1129,13 +1141,25 @@
     function paintRows() {
       updateSortIndicators();
       const rows = sortRows(lastRows);
+      const emptyEl = document.getElementById("emptyState");
+      const tableWrap = document.querySelector(".table-wrap");
       if (!rows.length) {
-        tbody.innerHTML = `<tr><td colspan="8" class="empty">${
-          isIdle ? IDLE_HINT : "조건에 맞는 경락 내역이 없습니다."
-        }</td></tr>`;
+        // 표(8열)를 그대로 두면 좁은 화면에서 안내 글이 잘리므로, 표를 숨기고
+        // 화면 폭에 맞는 안내 한 줄로 대신합니다.
+        tbody.innerHTML = "";
+        if (emptyEl) {
+          emptyEl.textContent = isIdle ? IDLE_HINT : "조건에 맞는 경락 내역이 없습니다.";
+          emptyEl.classList.add("show");
+        }
+        if (tableWrap) tableWrap.style.display = "none";
         paintedRowKeys = [];
         return;
       }
+      if (emptyEl) {
+        emptyEl.textContent = "";
+        emptyEl.classList.remove("show");
+      }
+      if (tableWrap) tableWrap.style.display = "";
       tbody.innerHTML = rows
         .map(
           (r) => `
