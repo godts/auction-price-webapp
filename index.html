@@ -519,17 +519,24 @@
       .to-top.show { transform: none; }
     }
     @media (max-width: 640px) {
+      /* 폰 화면에서는 좌우 여백과 칸 여백을 줄여, 품목·규격·물량·경락가 네 열이
+         360px 폭에서도 옆으로 밀지 않고 한 화면에 다 들어오게 합니다.
+         (360px 폰: 화면 360 - 좌우 여백 16 - 카드 여백 20 - 테두리 2 = 약 322px) */
+      .wrap { padding: 12px 8px 48px; }
+      .panel { padding: 10px; border-radius: 12px; }
       .filters { grid-template-columns: 1fr; }
       .stats { grid-template-columns: 1fr; }
       /* 손가락으로 누르기 편하도록 × 버튼을 조금 크게 */
       .field .clear-btn { width: 34px; height: 34px; right: 5px; font-size: 18px; }
-      /* 손가락으로 누르기 편하도록 머리글 터치 영역을 넓힘 */
+      /* 표 칸 좌우 여백을 줄여 열 안에 글자가 들어갈 자리를 넓힘 */
+      th, td { padding: 8px 4px; }
+      /* 손가락으로 누르기 편하도록 머리글 터치 영역은 위아래로 넓힘 */
       th.sortable { padding-top: 12px; padding-bottom: 12px; }
-      th .sort-ind { width: 13px; font-size: 11px; }
-      th.sorted .sort-ind { font-size: 12px; }
+      th .sort-ind { width: 12px; margin-left: 2px; font-size: 10px; }
+      th.sorted .sort-ind { font-size: 11px; }
       /* 손가락으로 열 경계를 잡기 쉽게 너비 조절 손잡이를 넓힘 */
-      th { padding-right: 17px; }
-      th .col-resize { width: 17px; }
+      th { padding-right: 14px; }
+      th .col-resize { width: 14px; }
     }
   </style>
 </head>
@@ -969,12 +976,23 @@
     // 1) 각 열 머리글 오른쪽 경계의 손잡이를 마우스나 손가락으로 끌면 그 열만 늘고 줄어듭니다.
     // 2) 같은 경계를 두 번 누르면(더블클릭·더블탭) 그 열의 머리글·내용을 재어 딱 맞춘 폭으로 바꿉니다.
     // 3) 바꾼 폭은 브라우저(localStorage)에 저장돼 새로고침·정렬·검색·필터 후에도 그대로 유지됩니다.
-    const COL_WIDTH_KEY = "auction.priceTable.colWidths.v1";
+    // 저장 키의 v1 → v2: 예전에 폰에서 끌어 저장해 둔 좁은/넓은 너비가 남아 있으면
+    // 새 기본 너비가 가려지므로 키를 올렸습니다. v2로 새로 시작하면 아래 기본 너비가
+    // 바로 적용되고, 그 뒤에 사용자가 조절한 값은 v2에 저장되어 그대로 유지됩니다.
+    const COL_WIDTH_KEY = "auction.priceTable.colWidths.v2";
     const COL_MIN_WIDTH = 48;
     const COL_MAX_WIDTH = 600;
-    // 열 기본 너비(px). 앞의 네 열(품목·규격·물량·경락가)은 390px 폭 폰에서도
-    // 옆으로 밀지 않고 다 보이도록 좀 봐잡았고, 나머지 열은 내용이 잘리지 않게 넓게 둡니다.
-    const DEFAULT_COL_WIDTHS = { item: 82, std: 92, qty: 66, cost: 80, market: 88, origin: 156, corp: 136, time: 90 };
+    // 열 기본 너비(px).
+    //  · 넓은 화면(641px 이상): 열 내용이 잘리지 않게 넉넉히.
+    //  · 폰 화면(640px 이하): 품목·규격·물량·경락가 네 열의 합을 292px로 잡아,
+    //    360px 폰에서 표가 들어가는 폭(약 322px) 안에 여유 있게 들어가게 합니다.
+    //    (`쥬키니호박 / 10kg 상자 / 120 / 28,500원`이 잘리지 않는 최소 폭 기준)
+    const WIDE_COL_WIDTHS = { item: 82, std: 92, qty: 66, cost: 80, market: 88, origin: 156, corp: 136, time: 90 };
+    const NARROW_COL_WIDTHS = { item: 78, std: 82, qty: 56, cost: 76, market: 84, origin: 132, corp: 112, time: 78 };
+    const narrowScreen = window.matchMedia("(max-width: 640px)");
+    function defaultColWidths() {
+      return narrowScreen.matches ? NARROW_COL_WIDTHS : WIDE_COL_WIDTHS;
+    }
 
     const tableEl = document.getElementById("priceTable");
     buildTableHead();
@@ -985,11 +1003,12 @@
     function loadColWidths() {
       let saved = null;
       try { saved = JSON.parse(localStorage.getItem(COL_WIDTH_KEY) || "null"); } catch (_) {}
+      const defaults = defaultColWidths();
       return COLUMNS.map((c) => {
         const v = saved ? Number(saved[c.key]) : NaN;
         return Number.isFinite(v) && v >= COL_MIN_WIDTH
           ? Math.min(Math.round(v), COL_MAX_WIDTH)
-          : DEFAULT_COL_WIDTHS[c.key];
+          : defaults[c.key];
       });
     }
 
@@ -1012,6 +1031,23 @@
     }
 
     paintColWidths();
+
+    // 화면 폭이 기준(640px)을 넘나들어 기본 너비 종류가 달라질 때(폰↔PC, 화면 회전),
+    // 사용자가 직접 너비를 조절해 저장한 값이 없으면 새 기본 너비를 다시 적용합니다.
+    function hasSavedColWidths() {
+      try { return !!localStorage.getItem(COL_WIDTH_KEY); } catch (_) { return false; }
+    }
+    function applyDefaultColWidths() {
+      if (hasSavedColWidths()) return;
+      const defaults = defaultColWidths();
+      colWidths = COLUMNS.map((c) => defaults[c.key]);
+      paintColWidths();
+    }
+    if (narrowScreen.addEventListener) {
+      narrowScreen.addEventListener("change", applyDefaultColWidths);
+    } else if (narrowScreen.addListener) {
+      narrowScreen.addListener(applyDefaultColWidths);
+    }
 
     // 글자 폭을 재는 데는 화면에 안 보이는 canvas가 가장 정확하고 빠릅니다.
     const measureCtx = document.createElement("canvas").getContext("2d");
@@ -1046,7 +1082,7 @@
       }
       const fit = hasContent
         ? Math.ceil(widest + padding + 3)
-        : DEFAULT_COL_WIDTHS[COLUMNS[index].key];
+        : defaultColWidths()[COLUMNS[index].key];
       return Math.min(COL_MAX_WIDTH, Math.max(COL_MIN_WIDTH, fit));
     }
 
@@ -1160,7 +1196,8 @@
     });
 
     document.getElementById("resetColBtn").addEventListener("click", () => {
-      colWidths = COLUMNS.map((c) => DEFAULT_COL_WIDTHS[c.key]);
+      const defaults = defaultColWidths();
+      colWidths = COLUMNS.map((c) => defaults[c.key]);
       paintColWidths();
       try { localStorage.removeItem(COL_WIDTH_KEY); } catch (_) {}
     });
