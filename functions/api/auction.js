@@ -43,6 +43,59 @@ const WALL_BUDGET_MS = 21000;
 // 오늘 날짜에 자료가 없을 때 며칠 전까지 거슬러 올라가 볼지.
 const FALLBACK_DAYS = 3;
 
+// ── 엣지 캐시 (2026-12-03 추가) ────────────────────────────────
+// Cloudflare Cache API(caches.default)에 응답을 담아 두고, 같은 조건의 다음 요청은
+// 원천을 다시 두드리지 않고 곧바로 돌려줍니다(엣지 데이터센터 단위 캐시).
+//
+// 두 층으로 둡니다.
+//   1) 요청 단위 캐시: (날짜·품목·시장·산지·모드·자동최근일) 조합의 최종 응답 전체.
+//      같은 조건을 다시 조회하면 원천 호출 없이 0.1초 안에 끝납니다.
+//   2) 3차 경로(농림축산식품 공공데이터포털) 원천 캐시: (날짜·품목코드·시장) 조합.
+//      이 경로는 산지 필터를 원천에서 지원하지 않아 32개 시장을 모두 긁은 뒤
+//      메모리에서 산지로 거릅니다. 그래서 산지를 뺀 키로 캐시해 두면, 누군가
+//      '논산'으로 조회한 직후 '진주'나 '산지 전체'로 바꿔도 32개 시장을 다시
+//      부르지 않고 캐시된 결과에서 0.1초 만에 산지만 걸러 응답합니다.
+//
+// TTL: 당일 실시간(realtime) 120초, 마감·확정분(origin/mafra)·지난 날짜 600초.
+// 오류 응답(4xx·5xx)은 절대 캐시하지 않습니다(Cache-Control: no-store).
+// 저장은 waitUntil로 미뤄 응답 시간을 늘리지 않습니다.
+const CACHE_TTL_REALTIME = 120;
+const CACHE_TTL_SETTLED = 600;
+const CACHE_PATH = "__edge_cache";
+
+// caches.default는 Cloudflare Workers/Pages에서만 있습니다(Vercel 백업 경로에서는 없음).
+function edgeCache() {
+  try {
+    if (typeof caches !== "undefined" && caches && caches.default) return caches.default;
+  } catch (_) {}
+  return null;
+}
+
+// 캐시 키는 요청과 같은 오리진(같은 존) 안에서 만듭니다.
+// 파라미터 순서가 달라도 같은 키가 되도록 이름순으로 정렬합니다.
+function cacheKeyRequest(origin, kind, params) {
+  const qs = Object.keys(params)
+    .sort()
+    .map((k) => `${encodeURIComponent(k)}=${encodeURIComponent(params[k] == null ? "" : params[k])}`)
+    .join("&");
+  return new Request(`${origin}/${CACHE_PATH}/${kind}?${qs}`, { method: "GET" });
+}
+
+// 응답 본문(payload)에 맞는 캐시 TTL(초). 0이면 캐시하지 않습니다.
+function cacheTtlFor(payload, requestedDate) {
+  if (!payload || payload.error) return 0;
+  if (payload.source === "origin" || payload.source === "mafra") return CACHE_TTL_SETTLED;
+  // 지난 날짜는 이미 확정된 자료라 오래 담아 둬도 됩니다.
+  if (requestedDate && requestedDate < kstTodayIso()) return CACHE_TTL_SETTLED;
+  return CACHE_TTL_REALTIME;
+}
+
+function cacheControlFor(ttl) {
+  if (!ttl) return "no-store";
+  // 브라우저는 TTL의 절반(최대 60초)만, 엣지·중계 캐시는 TTL만큼 담아 둡니다.
+  return `public, max-age=${Math.min(60, Math.floor(ttl / 2))}, s-maxage=${ttl}, stale-while-revalidate=300`;
+}
+
 // 별칭 → 원천 API의 중분류명(item) + 소분류코드(sclsf)
 const ITEM_ALIASES = [
   { keywords: ["쥬키니", "주키니"], item: "호박", sclsf: "02" },
@@ -234,6 +287,37 @@ async function fetchMafra(dateIso, market, item, apiKey, opts) {
   const code = findItemCode(item);
   if (!code) return { error: { kind: "no_item_code" } };
 
+  // 원천 캐시 키에는 산지를 넣지 않습니다(이 경로는 산지를 원천에서 거르지 못하므로).
+  // 첫 묶음 크기(probeCount)와 조기 종료 여부(stopIfEmpty)는 결과의 범위를 바꾸므로 키에 넣습니다.
+  const cache = edgeCache();
+  const fanKey = cache && o.origin
+    ? cacheKeyRequest(o.origin, "mafra", {
+        date: dateIso,
+        market: market || "all",
+        l: code.large,
+        m: code.mid,
+        s: code.small || "",
+        p: String(o.probeCount || 0),
+        e: o.stopIfEmpty ? "1" : "0",
+      })
+    : null;
+  if (fanKey) {
+    try {
+      const hit = await cache.match(fanKey);
+      if (hit) {
+        const data = await hit.json();
+        return {
+          items: Array.isArray(data.items) ? data.items : [],
+          total: Number(data.total || 0),
+          partial: false,
+          markets: data.markets || null,
+          stoppedEmpty: !!data.stoppedEmpty,
+          cache: "HIT",
+        };
+      }
+    } catch (_) {}
+  }
+
   const targets = market ? [market] : MAFRA_ORDERED.slice();
   const started = Date.now();
   const deadline = Math.min(o.deadline || started + MAFRA_BUDGET_MS, started + MAFRA_BUDGET_MS);
@@ -295,7 +379,22 @@ async function fetchMafra(dateIso, market, item, apiKey, opts) {
   const skipped = Math.max(0, targets.length - done);
   const markets = { tried: targets.length, ok, failed, skipped };
   if (!ok) return { error: lastError || { kind: "network" }, markets };
-  return { items, total: Math.max(total, items.length), partial: failed + skipped > 0, markets, stoppedEmpty };
+  const out = { items, total: Math.max(total, items.length), partial: failed + skipped > 0, markets, stoppedEmpty, cache: "MISS" };
+
+  // 일부 시장을 건너뛴 결과(partial)는 캐시하지 않습니다. 다음 요청이 그 빈 부분을
+  // 캐시에서 그대로 받아 영영 빠진 채로 보이기 때문입니다.
+  // 다만 '대표 시장에서 0건이라 일부러 멈춘' 결과(stoppedEmpty)는 그 자체가 답이므로
+  // 같은 조회 방식(p·e 키) 안에서만 재사용합니다.
+  if (fanKey && (!out.partial || out.stoppedEmpty)) {
+    const ttl = dateIso < kstTodayIso() ? CACHE_TTL_SETTLED : CACHE_TTL_REALTIME;
+    const toStore = new Response(
+      JSON.stringify({ items, total: out.total, markets, stoppedEmpty }),
+      { status: 200, headers: { "Content-Type": "application/json", "Cache-Control": `public, s-maxage=${ttl}` } }
+    );
+    const p = cache.put(fanKey, toStore).catch(() => {});
+    if (typeof o.waitUntil === "function") o.waitUntil(p);
+  }
+  return out;
 }
 
 
@@ -488,7 +587,7 @@ function jsonResponse(payload, status) {
     status: status || 200,
     headers: {
       "Content-Type": "application/json; charset=utf-8",
-      "Cache-Control": status && status !== 200 ? "no-store" : "public, s-maxage=60, stale-while-revalidate=300",
+      "Cache-Control": "no-store",
     },
   });
 }
@@ -501,7 +600,7 @@ function jsonResponse(payload, status) {
 // 거슬러 올라가기 때문입니다.
 //   { date, result, source, degraded, failed, itemRows, rows, mafraEmpty }
 async function collectDate(dateIso, ctx) {
-  const { item, market, origin, conds, serviceKey, mafraKey, mode, deadline, quick } = ctx;
+  const { item, market, origin, conds, serviceKey, mafraKey, mode, deadline, quick, cacheOrigin, waitUntil } = ctx;
 
   const baseParams = {
     returnType: "json",
@@ -523,6 +622,7 @@ async function collectDate(dateIso, ctx) {
   let degraded = false;
   let mafraEmpty = false;
   let mafraMarkets = null;
+  let mafraCache = "NONE";
 
   // 1) 실시간 경매정보 (기본 경로)
   if (mode !== "origin") {
@@ -554,6 +654,9 @@ async function collectDate(dateIso, ctx) {
       // '그날 경락이 있는지'만 빨리 보는 것이므로 대표 시장 2곳(서울가락·인천남촌)만 봅니다.
       // 8곳을 보면 그 중 느린 시장 하나가 확인 시간을 잡아먹어, 뒤이을 전국 조회 시간을 뺏겼습니다.
       probeCount: 2,
+      // 원천 캐시 키를 같은 존 안에서 만들기 위한 오리진과, 저장을 미루기 위한 waitUntil.
+      origin: cacheOrigin,
+      waitUntil,
     });
     routes.push({ provider: "mafra", date: dateIso, failed: !!mf.error, error: mf.error || null, markets: mf.markets || null });
     if (!mf.error) {
@@ -562,6 +665,7 @@ async function collectDate(dateIso, ctx) {
       source = "mafra";
       mafraEmpty = !mf.items.length;
       mafraMarkets = mf.markets || null;
+      mafraCache = mf.cache || "NONE";
     }
   }
 
@@ -571,7 +675,7 @@ async function collectDate(dateIso, ctx) {
     .sort((a, b) => String(b.sbidtime).localeCompare(String(a.sbidtime)));
   const rows = itemRows.filter((r) => !origin || r.sanname.includes(origin));
 
-  return { date: dateIso, result, source, degraded, failed: !!result.failed, itemRows, rows, mafraEmpty, mafraMarkets, routes };
+  return { date: dateIso, result, source, degraded, failed: !!result.failed, itemRows, rows, mafraEmpty, mafraMarkets, mafraCache, routes };
 }
 
 export async function onRequest(context) {
@@ -605,6 +709,71 @@ export async function onRequest(context) {
     for (let i = 1; i <= FALLBACK_DAYS; i += 1) dates.push(shiftIsoDate(requestedDate, -i));
   }
 
+  // ── 엣지 캐시 조회 ────────────────────────────────────────────
+  // 같은 조건(날짜·품목·시장·산지·모드·자동최근일)의 응답이 엣지에 있으면 원천을 부르지 않고
+  // 바로 돌려줍니다(X-Cache: HIT). 저장은 waitUntil로 미뤄 응답 시간을 늘리지 않습니다.
+  const cache = edgeCache();
+  const keyRequest = cache && request.method === "GET"
+    ? cacheKeyRequest(url.origin, "auction", {
+        date: requestedDate,
+        item,
+        market,
+        origin,
+        mode,
+        fb: wantFallback ? "1" : "0",
+      })
+    : null;
+
+  const waitUntil = typeof context.waitUntil === "function"
+    ? (p) => {
+        try {
+          context.waitUntil(p);
+        } catch (_) {}
+      }
+    : null;
+
+  let mafraCacheState = "NONE";
+
+  if (keyRequest) {
+    try {
+      const hit = await cache.match(keyRequest);
+      if (hit) {
+        const headers = new Headers(hit.headers);
+        headers.set("X-Cache", "HIT");
+        return new Response(hit.body, { status: hit.status, headers });
+      }
+    } catch (_) {}
+  }
+
+  // 응답을 만들고, 캐시해도 되는 성공 응답이면 엣지 캐시에 저장합니다.
+  // 503·502 같은 오류 응답은 Cache-Control: no-store이고 저장하지 않습니다.
+  const respond = (payload, status) => {
+    const code = status || 200;
+    const ttl = code === 200 ? cacheTtlFor(payload, requestedDate) : 0;
+    const cacheControl = cacheControlFor(ttl);
+    const body = JSON.stringify(payload);
+    if (keyRequest && ttl > 0) {
+      const toStore = new Response(body, {
+        status: 200,
+        headers: {
+          "Content-Type": "application/json; charset=utf-8",
+          "Cache-Control": cacheControl,
+          "X-Cache-TTL": String(ttl),
+        },
+      });
+      const p = cache.put(keyRequest, toStore).catch(() => {});
+      if (waitUntil) waitUntil(p);
+    }
+    const headers = {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": cacheControl,
+      "X-Cache": "MISS",
+      "X-Mafra-Cache": mafraCacheState,
+    };
+    if (ttl > 0) headers["X-Cache-TTL"] = String(ttl);
+    return new Response(body, { status: code, headers });
+  };
+
   const routes = [];
   const checkedDates = [];
   const startedAt = Date.now();
@@ -631,7 +800,12 @@ export async function onRequest(context) {
         // 오늘 날짜는 '경락이 아직 없는 날'일 가능성이 커서, 대표 시장 묶음에서 0건이면
         // 나머지 시장을 다 돌지 않고 곧바로 어제로 넘어갑니다.
         stopIfEmpty: wantFallback && i === 0 && mode !== "origin",
+        // 3차 경로 원천 캐시 키를 같은 존 안에서 만들기 위한 값들.
+        cacheOrigin: url.origin,
+        waitUntil,
       });
+
+      if (got.mafraCache && got.mafraCache !== "NONE") mafraCacheState = got.mafraCache;
 
       lastAttempt = got;
       routes.push(...got.routes);
@@ -645,11 +819,11 @@ export async function onRequest(context) {
       }
     }
   } catch (err) {
-    return jsonResponse({ error: "upstream_failed", retryable: true, detail: String(err), rows: [] }, 502);
+    return respond({ error: "upstream_failed", retryable: true, detail: String(err), rows: [] }, 502);
   }
 
   const unavailable = () =>
-    jsonResponse(
+    respond(
       {
         error: "source_unavailable",
         retryable: true,
@@ -670,7 +844,7 @@ export async function onRequest(context) {
     if (!anyAnswered) return unavailable();
     // 원천은 정상으로 답했지만 그 기간에 경락이 없었던 경우(휴장 등).
     // 이때는 장애가 아니라 '내역 없음'이 맞으므로 200 + 빈 결과로 돌려줍니다.
-    return jsonResponse({
+    return respond({
       demo: false,
       source: lastAttempt ? lastAttempt.source : "none",
       degraded: true,
@@ -692,7 +866,7 @@ export async function onRequest(context) {
   for (const r of rows) delete r.haystack;
 
   const isFallbackDate = chosen.date !== requestedDate;
-  return jsonResponse({
+  return respond({
     demo: false,
     source: chosen.source,
     degraded: chosen.degraded,
