@@ -946,7 +946,11 @@
     const MSG_LOADING = "경락가를 불러오는 중이에요";
     const MSG_REROUTE = "데이터 연결이 지연되어 다른 경로로 조회하고 있어요. 잠시만 기다려 주세요.";
     const MSG_FAILED = "일시적인 연결 지연으로 데이터를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.";
-    const REROUTE_AFTER_MS = 2000;
+    // 지연 안내는 20초를 넘겨야 띄웁니다. 첫 조회가 정상적으로 10~14초 걸리는 때에도
+    // 2초 만에 "지연" 문구가 뜨면 매번 문제가 있는 것처럼 보이기 때문입니다.
+    // 20초 전까지는 "경락가를 불러오는 중이에요"만 보이고 배지도 '조회 중'에 머뭅니다.
+    // 실제 실패(503·통신 오류·27초 타임아웃)는 이 시간과 상관없이 바로 MSG_FAILED로 알립니다.
+    const REROUTE_AFTER_MS = 20000;
 
     let requestPending = false;
     let loadingTimer = 0;
@@ -989,6 +993,8 @@
         if (!requestPending || seq !== requestSeq) return;
         setNoticeLoading(false);
         showStaleNotice(MSG_REROUTE);
+        // 20초를 넘긴 것은 실제로 늦어지고 있는 것이므로 배지도 그때만 '연결 지연'으로.
+        setBadge("연결 지연", "stale");
       }, REROUTE_AFTER_MS);
     }
 
