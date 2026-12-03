@@ -533,8 +533,10 @@ async function fetchOnce(baseUrl, params, serviceKey, timeoutMs) {
     if (!body) {
       return { error: { kind: res.ok ? "shape" : "http", code: String(res.status || "") } };
     }
+    // 성공 코드는 표준이 "00"이지만, aT 실서버는 2026-12-03부터 "0"(resultMsg "정상")으로
+    // 내려옵니다. "0"을 오류로 보면 정상 응답을 서비스 장애로 오인해 다른 경로로 넘어갑니다.
     const resultCode = data.response.header ? String(data.response.header.resultCode || "") : "00";
-    if (resultCode && resultCode !== "00") {
+    if (resultCode && resultCode !== "00" && resultCode !== "0") {
       return {
         error: {
           kind: "service",
