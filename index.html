@@ -952,7 +952,7 @@
     }
 
     function beginLoading() {
-      // 이미 결과가 떠 있으면 '실시간 연동'·'최근 경락일' 배지는 그대로 두고,
+      // 이미 결과가 떠 있으면 '실시간 연동' 배지는 그대로 두고,
       // 보여 줄 값이 없거나 직전 조회가 실패했을 때는 배지를 비웁니다(조회 중이라는 표시도 하지 않음).
       if (!hasShownResult || modeBadge.classList.contains("stale")) setBadge("", "");
       clearStaleNotice();
@@ -1658,7 +1658,9 @@
       // 화면 위 안내와 배지·표 제목에 붙입니다(오늘 가격으로 오해하지 않도록).
       shownFallback = fbInfo;
       showFallbackNotice(fbInfo);
-      if (fbInfo) setBadge("최근 경락일", "fb");
+      // 직전 경락일 자료를 보여 줄 때도 배지는 '실시간 연동'으로 둡니다(실시간 경락 데이터를 쓰고 있으므로).
+      // 어느 날짜 기준인지는 바로 위 안내 문구가 알려 줍니다.
+      if (fbInfo) setBadge("실시간 연동", "live");
       else setBadge(isLive ? "실시간 연동" : "샘플 데이터", isLive ? "live" : "demo");
       clearStaleNotice();
       if (isLive && rows.length) saveLiveCache(cond, rows, total, shownAt, fbInfo);
