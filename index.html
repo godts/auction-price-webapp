@@ -69,11 +69,11 @@
     }
     .sub {
       margin: 4px 0 0;
-      font-size: 13px;
+      font-size: 14px;
       color: var(--muted);
     }
     .badge {
-      font-size: 12px;
+      font-size: 13px;
       font-weight: 700;
       padding: 5px 10px;
       border-radius: 999px;
@@ -119,7 +119,7 @@
       padding: 11px 12px;
       border: 1px solid var(--border);
       border-radius: 10px;
-      font-size: 15px;
+      font-size: 16px;
       background: #fff;
     }
     .input:focus {
@@ -178,9 +178,9 @@
     .btn {
       border: 0;
       border-radius: 10px;
-      padding: 11px 16px;
+      padding: 12px 16px;
       font-weight: 700;
-      font-size: 14px;
+      font-size: 15px;
       cursor: pointer;
       background: var(--primary);
       color: #fff;
@@ -191,8 +191,8 @@
       color: var(--text);
     }
     .btn.small {
-      padding: 7px 10px;
-      font-size: 12px;
+      padding: 8px 11px;
+      font-size: 13px;
       font-weight: 600;
     }
     .toolbar-btns {
@@ -222,8 +222,8 @@
       background: #fff;
       color: var(--text);
       border-radius: 999px;
-      padding: 6px 11px;
-      font-size: 13px;
+      padding: 7px 12px;
+      font-size: 14px;
       cursor: pointer;
     }
     .chip.active {
@@ -244,21 +244,28 @@
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: var(--radius);
-      padding: 12px;
+      padding: 14px;
     }
+    /* 요약 카드: 연세가 많은 분들이 폰에서 바로 읽도록 라벨·숫자·설명 모두 큼직하게 */
     .stat-label {
-      font-size: 12px;
-      color: var(--muted);
-      margin-bottom: 4px;
+      font-size: 15px;
+      font-weight: 700;
+      color: #3a4a3f;
+      margin-bottom: 6px;
     }
     .stat-val {
-      font-size: 18px;
+      font-size: 32px;
       font-weight: 800;
+      line-height: 1.15;
+      letter-spacing: -0.01em;
+      font-variant-numeric: tabular-nums;
+      word-break: keep-all;
     }
     .stat-note {
-      font-size: 12px;
-      color: var(--muted);
-      margin-top: 2px;
+      font-size: 14px;
+      color: #4b594f;
+      margin-top: 5px;
+      line-height: 1.4;
     }
     .toolbar {
       display: flex;
@@ -278,10 +285,10 @@
       width: 100%;
       table-layout: fixed;
       border-collapse: collapse;
-      font-size: 13px;
+      font-size: 15px;
     }
     th, td {
-      padding: 9px 8px;
+      padding: 11px 8px;
       border-bottom: 1px solid var(--border);
       text-align: left;
       white-space: nowrap;
@@ -289,9 +296,9 @@
       text-overflow: ellipsis;
     }
     th {
-      color: var(--muted);
-      font-weight: 700;
-      font-size: 12px;
+      color: #46544a;
+      font-weight: 800;
+      font-size: 14px;
       background: #fafbf9;
       position: relative;
       padding-right: 12px; /* 오른쪽 경계의 너비 조절 손잡이 자리 */
@@ -376,10 +383,12 @@
       font-variant-numeric: tabular-nums;
     }
     .sort-hint {
-      font-size: 12px;
+      font-size: 13px;
       color: var(--muted);
     }
+    .toolbar-title strong { font-size: 18px; }
     .price {
+      font-size: 16px;
       font-weight: 800;
       color: var(--primary);
     }
@@ -399,7 +408,7 @@
       border-radius: 999px;
       background: var(--warn-soft);
       color: var(--warn);
-      font-size: 10px;
+      font-size: 11px;
       font-weight: 800;
       line-height: 1.4;
       vertical-align: 1px;
@@ -429,8 +438,8 @@
       border-radius: 10px;
       background: var(--warn-soft);
       color: #8a4b12;
-      font-size: 12.5px;
-      line-height: 1.5;
+      font-size: 14px;
+      line-height: 1.55;
     }
     .outlier-note.show { display: block; }
     .outlier-note b { color: var(--warn); }
@@ -443,8 +452,8 @@
       border-radius: 10px;
       background: var(--warn-soft);
       color: #8a4b12;
-      font-size: 12.5px;
-      line-height: 1.5;
+      font-size: 14px;
+      line-height: 1.55;
     }
     .stale-note.show { display: block; }
     /* 조회 중에는 점이 차례로 깜빡여 '멈춘 화면'이 아님을 보여 줍니다 */
@@ -470,8 +479,8 @@
       border-radius: 10px;
       background: #f0f9ff;
       color: #075985;
-      font-size: 12.5px;
-      line-height: 1.5;
+      font-size: 14px;
+      line-height: 1.55;
       word-break: keep-all;
     }
     .fallback-note.show { display: block; }
@@ -481,7 +490,7 @@
       text-align: center;
       padding: 28px 12px;
       color: var(--muted);
-      font-size: 14px;
+      font-size: 15px;
     }
     /* 결과가 없을 때(대기·0건) 표 대신 보여 주는 안내 — 좁은 화면에서도 글자가 잘리지 않게 */
     .empty-state {
@@ -490,8 +499,8 @@
       padding: 26px 10px;
       text-align: center;
       color: var(--muted);
-      font-size: 14px;
-      line-height: 1.6;
+      font-size: 15px;
+      line-height: 1.65;
     }
     .empty-state.show { display: block; }
     .toast {
@@ -503,7 +512,7 @@
       color: #fff;
       padding: 10px 16px;
       border-radius: 999px;
-      font-size: 13px;
+      font-size: 14px;
       display: none;
       z-index: 50;
       max-width: min(92vw, 520px);
@@ -555,24 +564,32 @@
       .to-top.show { transform: none; }
     }
     @media (max-width: 640px) {
-      /* 폰 화면에서는 좌우 여백과 칸 여백을 줄여, 품목·규격·물량·경락가 네 열이
-         360px 폭에서도 옆으로 밀지 않고 한 화면에 다 들어오게 합니다.
-         (360px 폰: 화면 360 - 좌우 여백 16 - 카드 여백 20 - 테두리 2 = 약 322px) */
-      .wrap { padding: 12px 8px 48px; }
-      .panel { padding: 10px; border-radius: 12px; }
+      /* 폰 화면: 좌우 여백을 줄여 글씨를 키우면서도 품목·규격·물량·경락가
+         네 열이 360px 폭에서 옆으로 밀지 않고 한 화면에 다 들어오게 합니다.
+         (360px 폰: 화면 360 - 좌우 여백 12 - 카드 여백 16 - 테두리 2 = 약 330px) */
+      .wrap { padding: 10px 6px 48px; }
+      .panel { padding: 8px; border-radius: 12px; }
       .filters { grid-template-columns: 1fr; }
       .stats { grid-template-columns: 1fr; }
+      .stat-card { padding: 13px 12px 14px; }
+      /* 요약 결과 숫자는 폰에서 가장 크게 — 눈이 침침해도 한눈에 읽히도록 */
+      .stat-label { font-size: 15px; }
+      .stat-val { font-size: 34px; }
+      .stat-note { font-size: 14px; }
       /* 손가락으로 누르기 편하도록 × 버튼을 조금 크게 */
       .field .clear-btn { width: 34px; height: 34px; right: 5px; font-size: 18px; }
-      /* 표 칸 좌우 여백을 줄여 열 안에 글자가 들어갈 자리를 넓힘 */
-      th, td { padding: 8px 4px; }
+      /* 표: 칸 좌우 여백은 줄이고 위아래는 넉넉히 — 커진 글씨가 들어가고 행을 누르기도 쉽게 */
+      th, td { padding: 9px 3px; }
+      table { font-size: 15px; }
+      th { font-size: 13px; }
+      td.price, .price-cell .price-val { font-size: 16px; }
       /* 손가락으로 누르기 편하도록 머리글 터치 영역은 위아래로 넓힘 */
-      th.sortable { padding-top: 12px; padding-bottom: 12px; }
+      th.sortable { padding-top: 13px; padding-bottom: 13px; }
       th .sort-ind { width: 12px; margin-left: 2px; font-size: 10px; }
       th.sorted .sort-ind { font-size: 11px; }
       /* 손가락으로 열 경계를 잡기 쉽게 너비 조절 손잡이를 넓힘 */
-      th { padding-right: 14px; }
-      th .col-resize { width: 14px; }
+      th { padding-right: 13px; }
+      th .col-resize { width: 13px; }
     }
   </style>
 </head>
@@ -1140,19 +1157,20 @@
     // 1) 각 열 머리글 오른쪽 경계의 손잡이를 마우스나 손가락으로 끌면 그 열만 늘고 줄어듭니다.
     // 2) 같은 경계를 두 번 누르면(더블클릭·더블탭) 그 열의 머리글·내용을 재어 딱 맞춘 폭으로 바꿉니다.
     // 3) 바꾼 폭은 브라우저(localStorage)에 저장돼 새로고침·정렬·검색·필터 후에도 그대로 유지됩니다.
-    // 저장 키의 v1 → v2: 예전에 폰에서 끌어 저장해 둔 좁은/넓은 너비가 남아 있으면
-    // 새 기본 너비가 가려지므로 키를 올렸습니다. v2로 새로 시작하면 아래 기본 너비가
-    // 바로 적용되고, 그 뒤에 사용자가 조절한 값은 v2에 저장되어 그대로 유지됩니다.
-    const COL_WIDTH_KEY = "auction.priceTable.colWidths.v2";
+    // 저장 키의 v1 → v2 → v3: 예전에 폰에서 끌어 저장해 둔 좁은/넓은 너비가 남아 있으면
+    // 새 기본 너비가 가려지므로 키를 올렸습니다. v3로 새로 시작하면 아래 기본 너비가
+    // 바로 적용되고, 그 뒤에 사용자가 조절한 값은 v3에 저장되어 그대로 유지됩니다.
+    // (v3: 2026-12-03 어르신용 큰 글씨 조정에 맞춘 새 기본 너비)
+    const COL_WIDTH_KEY = "auction.priceTable.colWidths.v3";
     const COL_MIN_WIDTH = 48;
     const COL_MAX_WIDTH = 600;
     // 열 기본 너비(px).
-    //  · 넓은 화면(641px 이상): 열 내용이 잘리지 않게 넉넉히.
-    //  · 폰 화면(640px 이하): 품목·규격·물량·경락가 네 열의 합을 292px로 잡아,
-    //    360px 폰에서 표가 들어가는 폭(약 322px) 안에 여유 있게 들어가게 합니다.
-    //    (`쥬키니호박 / 10kg 상자 / 120 / 28,500원`이 잘리지 않는 최소 폭 기준)
-    const WIDE_COL_WIDTHS = { item: 82, std: 92, qty: 66, cost: 80, market: 88, origin: 156, corp: 136, time: 90 };
-    const NARROW_COL_WIDTHS = { item: 78, std: 82, qty: 56, cost: 76, market: 84, origin: 132, corp: 112, time: 78 };
+    //  · 넓은 화면(641px 이상): 글씨를 키운 만큼 열도 넓혀 내용이 잘리지 않게.
+    //  · 폰 화면(640px 이하): 품목·규격·물량·경락가 네 열의 합을 302px로 잡아,
+    //    360px 폰에서 표가 들어가는 폭(약 330px) 안에 여유 있게 들어가게 합니다.
+    //    (`쥬키니호박 / 10kg 상자 / 120 / 28,500원`이 15~16px 글씨로 잘리지 않는 최소 폭 기준)
+    const WIDE_COL_WIDTHS = { item: 90, std: 98, qty: 64, cost: 90, market: 86, origin: 152, corp: 130, time: 78 };
+    const NARROW_COL_WIDTHS = { item: 82, std: 84, qty: 56, cost: 80, market: 84, origin: 132, corp: 112, time: 78 };
     const narrowScreen = window.matchMedia("(max-width: 640px)");
     function defaultColWidths() {
       return narrowScreen.matches ? NARROW_COL_WIDTHS : WIDE_COL_WIDTHS;
