@@ -97,6 +97,8 @@
       color: #075985;
       border: 1px solid #bae6fd;
     }
+    /* 아직 보여 줄 상태가 없을 때는 빈 알약만 남지 않게 배지를 감춥니다. */
+    .badge:empty { display: none; }
     .panel {
       background: var(--card);
       border: 1px solid var(--border);
@@ -456,16 +458,6 @@
       line-height: 1.55;
     }
     .stale-note.show { display: block; }
-    /* 조회 중에는 점이 차례로 깜빡여 '멈춘 화면'이 아님을 보여 줍니다 */
-    .stale-note.loading::after {
-      content: "";
-      display: inline-block;
-      width: 12px;
-      text-align: left;
-      animation: dots 1.2s steps(4, end) infinite;
-    }
-    @keyframes dots { 0% { content: ""; } 25% { content: "."; } 50% { content: ".."; } 75% { content: "..."; } }
-    @media (prefers-reduced-motion: reduce) { .stale-note.loading::after { animation: none; } }
     /* 안내 아래에 붙는 '다시 시도' 버튼 */
     .retry-bar { display: none; margin: 0 0 12px; text-align: center; }
     .retry-bar.show { display: block; }
@@ -600,7 +592,7 @@
         <h1>🧺 농산물경매가</h1>
         <p class="sub" id="subtitle">전국 공영도매시장 경락 시세를 품목·시장·산지별로 바로 확인하세요.</p>
       </div>
-      <span class="badge demo" id="modeBadge">샘플 데이터</span>
+      <span class="badge" id="modeBadge"></span>
     </header>
 
     <section class="panel">
@@ -941,24 +933,11 @@
     }
 
     // ── 조회 상태 안내 ────────────────────────────────────────
-    // 원천이 죽었을 때 화면에 '-'만 남기지 않습니다. 지금 무엇을 하고 있는지,
-    // 실패했는지를 말로 보여 줍니다. (안내 문구에는 어느 서버를 쓰는지 쓰지 않습니다.)
-    const MSG_LOADING = "경락가를 불러오는 중이에요";
-    const MSG_REROUTE = "데이터 연결이 지연되어 다른 경로로 조회하고 있어요. 잠시만 기다려 주세요.";
+    // 조회하는 동안에는 안내 박스도 배지 변화도 없이 조용히 기다립니다.
+    // (첫 조회가 정상적으로 10~14초 걸리므로 '불러오는 중'·'지연' 안내는 늘 떠 있는 잔소리가 됩니다.)
+    // 실제 실패(503·502·통신 오류·27초 타임아웃)일 때만 안내와 '다시 시도'를 보여 줍니다.
+    // (안내 문구에는 어느 서버를 쓰는지 쓰지 않습니다.)
     const MSG_FAILED = "일시적인 연결 지연으로 데이터를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.";
-    // 지연 안내는 20초를 넘겨야 띄웁니다. 첫 조회가 정상적으로 10~14초 걸리는 때에도
-    // 2초 만에 "지연" 문구가 뜨면 매번 문제가 있는 것처럼 보이기 때문입니다.
-    // 20초 전까지는 "경락가를 불러오는 중이에요"만 보이고 배지도 '조회 중'에 머뭅니다.
-    // 실제 실패(503·통신 오류·27초 타임아웃)는 이 시간과 상관없이 바로 MSG_FAILED로 알립니다.
-    const REROUTE_AFTER_MS = 20000;
-
-    let requestPending = false;
-    let loadingTimer = 0;
-
-    function setNoticeLoading(on) {
-      const el = document.getElementById("staleNotice");
-      if (el) el.classList.toggle("loading", !!on);
-    }
 
     function showRetry() {
       const bar = document.getElementById("retryBar");
@@ -972,10 +951,11 @@
       if (stats) stats.classList.remove("hide");
     }
 
-    function beginLoading(seq) {
-      setBadge("조회 중", "live");
-      showStaleNotice(MSG_LOADING);
-      setNoticeLoading(true);
+    function beginLoading() {
+      // 이미 결과가 떠 있으면 '실시간 연동'·'최근 경락일' 배지는 그대로 두고,
+      // 보여 줄 값이 없거나 직전 조회가 실패했을 때는 배지를 비웁니다(조회 중이라는 표시도 하지 않음).
+      if (!hasShownResult || modeBadge.classList.contains("stale")) setBadge("", "");
+      clearStaleNotice();
       hideSourceDown();
       // 아직 보여 줄 값이 없으면 통계 카드와 표를 감춥니다('-만 늘어놓지 않도록').
       if (!lastRows.length) {
@@ -986,21 +966,6 @@
         const emptyEl = document.getElementById("emptyState");
         if (emptyEl) { emptyEl.textContent = ""; emptyEl.classList.remove("show"); }
       }
-      // 응답이 늦어지면(다른 경로로 넘어간 경우) 그 사실을 알려 줍니다.
-      // (뒤에 더 새 요청이 나갔다면 이 안내는 띄우지 않습니다.)
-      clearTimeout(loadingTimer);
-      loadingTimer = setTimeout(() => {
-        if (!requestPending || seq !== requestSeq) return;
-        setNoticeLoading(false);
-        showStaleNotice(MSG_REROUTE);
-        // 20초를 넘긴 것은 실제로 늦어지고 있는 것이므로 배지도 그때만 '연결 지연'으로.
-        setBadge("연결 지연", "stale");
-      }, REROUTE_AFTER_MS);
-    }
-
-    function endLoading() {
-      clearTimeout(loadingTimer);
-      setNoticeLoading(false);
     }
 
     // 모든 조회 경로가 실패했고 보여 줄 값도 없을 때: 표·통계 카드를 감추고
@@ -1008,7 +973,6 @@
     function showSourceDown() {
       setBadge("연결 지연", "stale");
       showStaleNotice(MSG_FAILED);
-      setNoticeLoading(false);
       showRetry();
       if (lastRows.length) return; // 이미 나온 값이 있으면 표는 그대로 둡니다
       shownFallback = null;
@@ -1580,12 +1544,10 @@
         return;
       }
 
-      // 조회 시작 — 화면에 먼저 '조회 중'을 띄웁니다.
-      requestPending = true;
-
+      // 조회 시작 — 화면에는 아무 안내도 띄우지 않고 기다립니다(실패할 때만 알립니다).
       // 이전에 낸 요청은 버립니다(느린 응답이 최신 결과를 덮어쓰지 않게).
       const seq = ++requestSeq;
-      beginLoading(seq);
+      beginLoading();
       if (activeController) {
         try { activeController.abort(); } catch (_) {}
       }
@@ -1632,8 +1594,6 @@
 
       // 더 새로운 요청이 이미 나갔다면 이 결과는 조용히 버립니다.
       if (seq !== requestSeq) return;
-      requestPending = false;
-      endLoading();
       if (controller && activeController === controller) activeController = null;
 
       // ── 실패(모든 조회 경로 실패 · 통신 실패) ─────────────────
