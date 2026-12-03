@@ -73,6 +73,14 @@ export DATA_GO_KR_SERVICE_KEY=발급받은_키
 키를 넣지 않거나 잘못 넣으면 프록시가 `{"demo": true, "rows": []}`를 돌려주고,
 화면은 자동으로 샘플 데이터로 넘어갑니다.
 
+### 3차 경로(선택): 농림축산식품 공공데이터포털
+
+data.go.kr ↔ aT 연동이 끊기는 장애(2026-12-03)에 대비한 보조 경로입니다.
+data.mafra.go.kr 에서 **무료 API 키**를 발급받아 `MAFRA_OPENAPI_KEY` 에 넣으면,
+위 두 경로가 모두 실패할 때 `http://data.mafra.go.kr:7080/openapi/...` 를 마지막으로 한 번 더 부릅니다.
+응답 항목(SBIDTIME·WHSALNAME·CMPNAME·SMALLNAME·SANNAME·STD·QTY·COST)이 기존 rows와 같아
+산지(논산) 필터까지 그대로 동작합니다. 키가 없으면 이 경로는 건너뜁니다(없는 경로를 흉내 내지 않습니다).
+
 ## 오픈API 키 발급
 
 1. [공공데이터포털](https://www.data.go.kr) 로그인 → 아래 두 API를 검색해 **활용신청**합니다.

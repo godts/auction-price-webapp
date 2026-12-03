@@ -29,6 +29,10 @@ Cloudflare 대시보드 → Workers & Pages → `auction-price-webapp` → Setti
 
 - `DATA_GO_KR_SERVICE_KEY` (secret) — 공공데이터포털 인증키
 - `MAFRA_API_KEY` (secret) — 같은 값(코드 호환용)
+- `MAFRA_OPENAPI_KEY` (선택) — 농림축산식품 공공데이터포털(data.mafra.go.kr)에서 발급받는 **별도 키**.
+  넣으면 1·2차 경로가 모두 죽었을 때 3차 경로로 `http://data.mafra.go.kr:7080` 오픈API를 씁니다
+  (쥬키니호박·딸기 등 품목 코드와 산지까지 그대로 옵니다). 키가 없으면 이 경로는 조용히 건너뜁니다.
+  발급: data.mafra.go.kr 회원가입 → 해당 데이터(전국 공영도매시장 실시간 경매정보) 오픈 API 신청 → API_KEY 확인.
 
 로컬 개발용 값은 저장소에 커밋하지 않는 `.env`에 둡니다.
 
