@@ -234,6 +234,43 @@
       border-color: var(--primary);
       font-weight: 700;
     }
+    /* ── 규격 선택 칩 ───────────────────────────────────────────
+       같은 품목이라도 10kg 상자·5kg 상자처럼 규격마다 경락가가 달라, 한 규격만
+       골라 볼 수 있게 합니다. 연세가 많은 분이 폰에서도 누르기 쉽도록 칩을
+       크게(높이 42px 안팎) 두고, 좁은 화면에서는 여러 줄로 자연스럽게 접힙니다. */
+    .spec-bar {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 10px 12px 12px;
+      margin-bottom: 12px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+    }
+    .spec-bar .spec-title {
+      font-size: 14px;
+      font-weight: 800;
+      color: #3a4a3f;
+      margin-bottom: 8px;
+    }
+    .spec-bar .spec-hint {
+      font-weight: 600;
+      color: var(--muted);
+    }
+    .spec-bar .chips { gap: 8px; }
+    .spec-chip {
+      min-height: 42px;
+      padding: 9px 15px;
+      font-size: 15px;
+      font-weight: 600;
+      line-height: 1.25;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+      transition: background-color 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+    }
+    .spec-chip:active { background: #eef2ee; }
+    .spec-chip.active:active { background: var(--primary); }
+    .spec-chip:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+    .spec-chip.active { font-weight: 800; }
     .stats {
       display: grid;
       /* 최고 낙찰가 바로 아래(다음 줄)에 최저 낙찰가가 오도록 2열로 둡니다.
@@ -570,6 +607,11 @@
       .stat-note { font-size: 14px; }
       /* 손가락으로 누르기 편하도록 × 버튼을 조금 크게 */
       .field .clear-btn { width: 34px; height: 34px; right: 5px; font-size: 18px; }
+      /* 규격 칩: 폰에서는 좌우 여백을 줄여 한 줄에 더 많이 들어가고, 터치 영역(44px)은 지킵니다 */
+      .spec-bar { padding: 9px 10px 10px; border-radius: 12px; }
+      .spec-bar .spec-title { font-size: 14px; margin-bottom: 7px; }
+      .spec-bar .chips { gap: 7px; }
+      .spec-chip { min-height: 44px; padding: 10px 13px; font-size: 15px; }
       /* 표: 칸 좌우 여백은 줄이고 위아래는 넉넉히 — 커진 글씨가 들어가고 행을 누르기도 쉽게 */
       th, td { padding: 9px 3px; }
       table { font-size: 15px; }
@@ -685,6 +727,13 @@
       <button id="retryBtn" class="btn" type="button">다시 시도</button>
     </div>
 
+    <!-- 규격 선택: 조회 결과에 규격이 둘 이상 섞여 있을 때만 나옵니다(하나뿐이면 숨김).
+         기본은 '전체'이고, 칩을 누르면 아래 요약 카드와 표가 그 규격만으로 바로 바뀍니다. -->
+    <section class="spec-bar hide" id="specBar" aria-label="규격 선택">
+      <div class="spec-title">규격 선택 <span class="spec-hint">· 누르면 그 규격만</span></div>
+      <div class="chips" id="specChips"></div>
+    </section>
+
     <section class="stats">
       <div class="stat-card">
         <div class="stat-label">평균 경락가</div>
@@ -769,6 +818,8 @@
 
     let lastRows = [];
     let lastTotal = 0;
+    let lastItem = "";        // 화면에 나온 결과의 품목명(규격 칩을 눌러 다시 그릴 때 씁니다)
+    let selectedStd = null;   // 규격 칩 선택(null이면 '전체')
 
     // 검색어(품목명·산지)가 모두 비어 있는 대기 화면인지.
     // 대기 화면에서는 표 아래에 "내역 없음"이 아니라 입력 안내를 보여 줍니다.
@@ -988,6 +1039,7 @@
       noteEl.textContent = "";
       noteEl.classList.remove("show");
       paintedRowKeys = [];
+      paintSpecBar(); // 보여 줄 내역이 없으니 규격 칩도 감춥니다
     }
 
     function showToast(text, ms) {
@@ -1415,7 +1467,7 @@
 
     function paintRows() {
       updateSortIndicators();
-      const rows = sortRows(lastRows);
+      const rows = sortRows(viewRows());
       const emptyEl = document.getElementById("emptyState");
       const tableWrap = document.querySelector(".table-wrap");
       if (!rows.length) {
@@ -1682,6 +1734,7 @@
       shownAt = 0;
       lastRows = [];
       lastTotal = 0;
+      selectedStd = null;
       selectedRowKey = null;
       paintedRowKeys = [];
       isIdle = true;
@@ -1704,6 +1757,7 @@
       document.getElementById("qtyNote").textContent = "-";
 
       paintRows(); // lastRows가 비어 있으므로 입력 안내 한 줄만 그려집니다
+      paintSpecBar(); // 대기 화면에는 규격 칩을 띄우지 않습니다
       shownFallback = null;
       showFallbackNotice(null);
     }
@@ -1718,81 +1772,184 @@
       });
     }
 
-    function render(rows, item) {
-      isIdle = false;
-      const statsEl = document.querySelector(".stats");
-      if (statsEl) statsEl.classList.remove("hide");
-      lastRows = rows;
-      markOutliers(rows);
-      const outliers = rows.filter((r) => r.outlier);
-      const normalRows = rows.filter((r) => !r.outlier);
-      // 요약 카드는 이상치를 뺀 정상 거래로 계산합니다. 전부 이상치면 어쩔 수 없이 전체로 계산.
-      const statRows = normalRows.length ? normalRows : rows;
-      const noteEl = document.getElementById("outlierNote");
+    // ── 규격 선택과 대표 규격 ───────────────────────────────────
+    // 같은 품목이라도 10kg 상자·5kg 상자·20개 상자처럼 규격이 섞여 있으면, 모두를 한
+    // 평균으로 내는 순간 단가가 왜곡됩니다. 그래서 ① 규격 칩으로 한 규격만 골라 보고,
+    // ② '전체'일 때는 가장 많이 거래된 규격(물량 우선, 같으면 건수)의 평균을 대표 값으로
+    // 보여 줍니다. 등급 표기 (특)·(상)·(중)는 같은 규격으로 묶습니다(이상치 판정과 같은 기준).
+    // 평균은 예전 그대로 건수 기준 단순 평균입니다(물량 가중 아님).
+    function viewRows() {
+      return selectedStd ? lastRows.filter((r) => specKeyOf(r.std) === selectedStd) : lastRows;
+    }
 
-      const title = document.getElementById("resultTitle");
-      const moreThanShown = lastTotal > rows.length;
+    // 규격별 물량·건수 — 물량 많은 순, 같으면 건수 많은 순
+    function specGroups(rows) {
+      const map = new Map();
+      rows.forEach((r) => {
+        const key = specKeyOf(r.std);
+        if (!key) return; // 규격이 비어 있는 거래는 칩을 만들지 않습니다(전체에서만 보입니다)
+        if (!map.has(key)) map.set(key, { key, qty: 0, count: 0 });
+        const g = map.get(key);
+        g.qty += Number(r.qty || 0);
+        g.count += 1;
+      });
+      return Array.from(map.values()).sort(
+        (a, b) => b.qty - a.qty || b.count - a.count || a.key.localeCompare(b.key, "ko")
+      );
+    }
+
+    // 요약 카드 숫자 — 예전과 같이 이상치를 뺀 정상 거래로 계산합니다.
+    function computeStats(rows) {
+      const normals = rows.filter((r) => !r.outlier);
+      const statRows = normals.length ? normals : rows;
+      const priced = statRows.filter((r) => Number(r.cost) > 0);
+      const minBase = priced.length ? priced : statRows;
+      const sum = statRows.reduce((s, r) => s + Number(r.cost || 0), 0);
+      return {
+        count: rows.length,
+        qty: rows.reduce((s, r) => s + Number(r.qty || 0), 0),
+        outliers: rows.filter((r) => r.outlier),
+        avg: statRows.length ? Math.round(sum / statRows.length) : null,
+        maxRow: statRows.length
+          ? statRows.reduce((a, b) => (Number(b.cost) > Number(a.cost) ? b : a), statRows[0])
+          : null,
+        minRow: minBase.length
+          ? minBase.reduce((a, b) => (Number(b.cost) < Number(a.cost) ? b : a), minBase[0])
+          : null,
+      };
+    }
+
+    // 평균 경락가를 어느 규격 기준으로 보여 줄지 정합니다.
+    //   · 규격 칩을 눌렀으면 그 규격
+    //   · '전체'이고 규격이 여럿이면 가장 많이 거래된 규격 (그때 전체 평균도 함께 적습니다)
+    //   · 규격이 하나뿐이면 그 규격
+    function avgBasisOf() {
+      const view = viewRows();
+      const st = computeStats(view);
+      const groups = specGroups(lastRows);
+      let basisStd = null;
+      let avg = st.avg;
+      let wholeAvg = null;
+      if (selectedStd) {
+        basisStd = selectedStd;
+      } else if (groups.length && groups[0].count === lastRows.length) {
+        // 규격이 하나뿐이고 모든 거래가 그 규격입니다.
+        basisStd = groups[0].key;
+      } else if (groups.length >= 2) {
+        // 대표 규격 = 총 물량이 가장 많은 규격(같으면 건수가 많은 규격)
+        basisStd = groups[0].key;
+        avg = computeStats(lastRows.filter((r) => specKeyOf(r.std) === groups[0].key)).avg;
+        wholeAvg = st.avg;
+      }
+      return { view, st, groups, basisStd, avg, wholeAvg };
+    }
+
+    // 규격 칩 줄 — 규격이 둘 이상일 때만 띄웁니다(하나뿐이면 누를 것이 없어 어지럽기만 합니다).
+    function paintSpecBar() {
+      const bar = document.getElementById("specBar");
+      const box = document.getElementById("specChips");
+      if (!bar || !box) return;
+      const groups = specGroups(lastRows);
+      if (isIdle || groups.length < 2) {
+        box.textContent = "";
+        bar.classList.add("hide");
+        return;
+      }
+      box.textContent = "";
+      bar.classList.remove("hide");
+      const addChip = (label, value) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "chip spec-chip" + (selectedStd === value ? " active" : "");
+        b.textContent = label;
+        b.dataset.std = value == null ? "" : value;
+        b.setAttribute("aria-pressed", selectedStd === value ? "true" : "false");
+        b.title = value == null ? "규격을 가리지 않고 모두 보기" : `${label} 규격만 보기`;
+        box.appendChild(b);
+      };
+      addChip("전체", null);
+      groups.forEach((g) => addChip(g.key, g.key));
+    }
+
+    // 요약 카드·표 제목·이상치 안내를 지금 화면(선택한 규격) 기준으로 다시 그립니다.
+    function paintSummary(item) {
+      const allRows = lastRows;
+      const { view, st, basisStd, avg, wholeAvg } = avgBasisOf();
+      const moreThanShown = lastTotal > allRows.length;
       // 직전 경락일 자료를 보여 줄 때는 표 제목에도 기준 날짜를 붙입니다.
       const fbNote = shownFallback ? ` · ${dateLabel(shownFallback.resolved)} 기준` : "";
-      title.textContent = (moreThanShown
-        ? `${item || "전체"} 경락 내역 (전체 ${fmt(lastTotal)}건 중 최신 ${rows.length}건)`
-        : `${item || "전체"} 경락 내역 (${rows.length}건)`) + fbNote;
-      const basis = moreThanShown ? `표시된 ${rows.length}건 기준` : "선택 조건 기준";
-      document.getElementById("avgNote").textContent = outliers.length
-        ? `${basis} · 이상치 ${outliers.length}건 제외`
-        : basis;
+      const title = document.getElementById("resultTitle");
+      const noteEl = document.getElementById("outlierNote");
 
-      if (!rows.length) {
+      title.textContent = selectedStd
+        ? `${item || "전체"} 경락 내역 · ${selectedStd} (${fmt(view.length)}건)${fbNote}`
+        : (moreThanShown
+          ? `${item || "전체"} 경락 내역 (전체 ${fmt(lastTotal)}건 중 최신 ${fmt(allRows.length)}건)`
+          : `${item || "전체"} 경락 내역 (${fmt(allRows.length)}건)`) + fbNote;
+
+      if (!view.length) {
         document.getElementById("avgPrice").textContent = "-";
+        document.getElementById("avgNote").textContent = "선택 조건 기준";
         document.getElementById("maxPrice").textContent = "-";
-        document.getElementById("minPrice").textContent = "-";
-        document.getElementById("totalQty").textContent = "0건";
         document.getElementById("maxNote").textContent = "-";
+        document.getElementById("minPrice").textContent = "-";
         document.getElementById("minNote").textContent = "-";
+        document.getElementById("totalQty").textContent = "0건";
         document.getElementById("qtyNote").textContent = "-";
         noteEl.textContent = "";
         noteEl.classList.remove("show");
-        paintRows();
         return;
       }
 
-      const avg = Math.round(statRows.reduce((s, r) => s + Number(r.cost || 0), 0) / statRows.length);
-      const maxRow = statRows.reduce((a, b) => (Number(b.cost) > Number(a.cost) ? b : a), statRows[0]);
-      // 최저가도 최고가와 마찬가지로 이상치를 뺀 정상 거래에서 고릅니다(이상치는 높은 쪽만 걸리므로
-      // 최저가 자체는 영향이 없습니다). 0원·빈 값 행이 섞여 있으면 그 값이 최저가가 되어 버리므로
-      // 0원보다 큰 거래에서만 고르고, 그런 거래가 하나도 없을 때만 전체에서 고릅니다.
-      const pricedRows = statRows.filter((r) => Number(r.cost) > 0);
-      const minBase = pricedRows.length ? pricedRows : statRows;
-      const minRow = minBase.reduce((a, b) => (Number(b.cost) < Number(a.cost) ? b : a), minBase[0]);
-      // 물량은 가격과 무관한 실제 수량이라 이상치 행도 함께 더합니다.
-      const qtySum = rows.reduce((s, r) => s + Number(r.qty || 0), 0);
+      document.getElementById("avgPrice").textContent = avg == null ? "-" : `${fmt(avg)}원`;
+      document.getElementById("maxPrice").textContent = `${fmt(st.maxRow.cost)}원`;
+      document.getElementById("maxNote").textContent = `${st.maxRow.whsalname} · ${st.maxRow.std}`;
+      document.getElementById("minPrice").textContent = `${fmt(st.minRow.cost)}원`;
+      document.getElementById("minNote").textContent = `${st.minRow.whsalname} · ${st.minRow.std}`;
+      document.getElementById("totalQty").textContent = `${fmt(st.count)}건`;
+      document.getElementById("qtyNote").textContent = `총 ${fmt(st.qty)}상자${
+        moreThanShown ? ` · 전체 ${fmt(lastTotal)}건 중 최신 ${fmt(allRows.length)}건` : ""
+      }`;
 
-      document.getElementById("avgPrice").textContent = `${fmt(avg)}원`;
-      document.getElementById("maxPrice").textContent = `${fmt(maxRow.cost)}원`;
-      document.getElementById("maxNote").textContent = `${maxRow.whsalname} · ${maxRow.std}`;
-      document.getElementById("minPrice").textContent = `${fmt(minRow.cost)}원`;
-      document.getElementById("minNote").textContent = `${minRow.whsalname} · ${minRow.std}`;
-      document.getElementById("totalQty").textContent = `${rows.length}건`;
-      document.getElementById("qtyNote").textContent = moreThanShown
-        ? `총 ${fmt(qtySum)}상자 · 전체 ${fmt(lastTotal)}건`
-        : `총 ${fmt(qtySum)}상자`;
+      // 평균 경락가 부연 설명 — 어느 규격 기준인지 반드시 밝혀 오해가 없게 합니다.
+      const note = [];
+      if (basisStd) note.push(`${basisStd} 기준`);
+      if (wholeAvg != null) note.push(`전체 평균 ${fmt(wholeAvg)}원`);
+      if (!selectedStd && moreThanShown) note.push(`표시된 ${fmt(allRows.length)}건 기준`);
+      if (st.outliers.length) note.push(`이상치 ${fmt(st.outliers.length)}건 제외`);
+      document.getElementById("avgNote").textContent = note.length
+        ? note.join(" · ")
+        : moreThanShown
+          ? `표시된 ${fmt(allRows.length)}건 기준`
+          : "선택 조건 기준";
 
-      if (outliers.length) {
-        const shown = outliers
+      if (st.outliers.length) {
+        const shown = st.outliers
           .slice()
           .sort((a, b) => Number(b.cost) - Number(a.cost))
           .slice(0, 3)
           .map((r) => `${r.whsalname} ${r.std} ${fmt(r.cost)}원`)
           .join(", ");
-        noteEl.innerHTML = `이상치 <b>${outliers.length}건</b>은 최고가·최저가·평균가 집계에서 뺐습니다 — ${esc(shown)}${
-          outliers.length > 3 ? " 등" : ""
+        noteEl.innerHTML = `이상치 <b>${st.outliers.length}건</b>은 최고가·최저가·평균가 집계에서 뺐습니다 — ${esc(shown)}${
+          st.outliers.length > 3 ? " 등" : ""
         }. 표에서는 지우지 않고 경락가 옆에 <b>이상치</b> 배지로 표시했습니다(배지를 누르면 이유가 나옵니다).`;
         noteEl.classList.add("show");
       } else {
         noteEl.textContent = "";
         noteEl.classList.remove("show");
       }
+    }
 
+    function render(rows, item) {
+      isIdle = false;
+      lastItem = item || "";
+      const statsEl = document.querySelector(".stats");
+      if (statsEl) statsEl.classList.remove("hide");
+      lastRows = rows;
+      selectedStd = null; // 새 조회 결과에서는 규격 '전체'부터 보여 줍니다
+      markOutliers(rows);
+      paintSpecBar();
+      paintSummary(lastItem);
       paintRows();
     }
 
@@ -1843,6 +2000,18 @@
       loadPrices();
     });
 
+    // 규격 칩 — 누르면 그 규격만으로 요약 카드와 표를 바로 다시 그립니다(서버를 다시 부르지 않음).
+    document.getElementById("specChips").addEventListener("click", (e) => {
+      const btn = e.target.closest(".spec-chip");
+      if (!btn) return;
+      const next = btn.dataset.std || null;
+      if (next === selectedStd) return;
+      selectedStd = next;
+      paintSpecBar(); // '전체'·규격 칩 중 눌린 것에 표시를 옮깁니다
+      paintSummary(lastItem);
+      paintRows();
+    });
+
     document.getElementById("copyBtn").addEventListener("click", async () => {
       if (!lastRows.length) return;
       // 화면에 보이는 값의 조건을 그대로 적습니다(통신이 끊겨 이전 조건 값이 남아 있을 수 있으므로).
@@ -1855,15 +2024,14 @@
         : c.date && c.date.length === 8
           ? `${c.date.slice(0, 4)}-${c.date.slice(4, 6)}-${c.date.slice(6, 8)}`
           : dateInput.value;
-      const normals = lastRows.filter((r) => !r.outlier);
-      const statRows = normals.length ? normals : lastRows;
-      const avg = Math.round(statRows.reduce((s, r) => s + Number(r.cost || 0), 0) / statRows.length);
-      const maxRow = statRows.reduce((a, b) => (Number(b.cost) > Number(a.cost) ? b : a), statRows[0]);
-      const pricedCopy = statRows.filter((r) => Number(r.cost) > 0);
-      const minRow = (pricedCopy.length ? pricedCopy : statRows)
-        .reduce((a, b) => (Number(b.cost) < Number(a.cost) ? b : a), statRows[0]);
-      const excluded = lastRows.length - normals.length;
-      const text = `[${dateText} ${item} 경락가 요약]\n· 평균: ${fmt(avg)}원\n· 최고: ${fmt(maxRow.cost)}원 (${maxRow.whsalname} · ${maxRow.std})\n· 최저: ${fmt(minRow.cost)}원 (${minRow.whsalname} · ${minRow.std})\n· 조회: ${lastRows.length}건${
+      // 화면과 똑같은 계산(규격 기준)으로 적습니다 — 규격 칩을 눌렀으면 그 규격만,
+      // '전체'면 대표 규격 평균에 전체 평균을 함께 적습니다.
+      const { view, st, basisStd, avg, wholeAvg } = avgBasisOf();
+      if (!view.length) return;
+      const specLabel = basisStd ? ` (${basisStd} 기준)` : "";
+      const wholeLabel = wholeAvg != null ? ` · 전체 평균 ${fmt(wholeAvg)}원` : "";
+      const excluded = st.outliers.length;
+      const text = `[${dateText} ${item}${selectedStd ? ` ${selectedStd}` : ""} 경락가 요약]\n· 평균: ${fmt(avg)}원${specLabel}${wholeLabel}\n· 최고: ${fmt(st.maxRow.cost)}원 (${st.maxRow.whsalname} · ${st.maxRow.std})\n· 최저: ${fmt(st.minRow.cost)}원 (${st.minRow.whsalname} · ${st.minRow.std})\n· 조회: ${view.length}건${
         shownFallback ? `\n· ${shownFallback.requested} 경락은 아직 없어 ${dateText} 기준입니다` : ""
       }${
         excluded ? `\n· 이상치 ${excluded}건 제외` : ""
