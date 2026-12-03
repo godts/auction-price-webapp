@@ -1169,7 +1169,7 @@
     //  · 폰 화면(640px 이하): 품목·규격·물량·경락가 네 열의 합을 302px로 잡아,
     //    360px 폰에서 표가 들어가는 폭(약 330px) 안에 여유 있게 들어가게 합니다.
     //    (`쥬키니호박 / 10kg 상자 / 120 / 28,500원`이 15~16px 글씨로 잘리지 않는 최소 폭 기준)
-    const WIDE_COL_WIDTHS = { item: 90, std: 98, qty: 64, cost: 90, market: 86, origin: 152, corp: 130, time: 78 };
+    const WIDE_COL_WIDTHS = { item: 90, std: 98, qty: 64, cost: 90, market: 78, origin: 152, corp: 130, time: 92 };
     const NARROW_COL_WIDTHS = { item: 82, std: 84, qty: 56, cost: 80, market: 84, origin: 132, corp: 112, time: 78 };
     const narrowScreen = window.matchMedia("(max-width: 640px)");
     function defaultColWidths() {
