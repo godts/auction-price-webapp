@@ -1,5 +1,5 @@
 // Vercel Serverless Function — /api/auction (백업 경로)
-// Cloudflare Pages Functions functions/api/auction.js와 로직·응답 형식이 동일합니다.
+// Cloudflare Pages Functions functions/api/auction.js와 같은 로직을 그대로 씁니다(감싸개만 다릅니다).
 // 필요 환경변수: DATA_GO_KR_SERVICE_KEY (또는 MAFRA_API_KEY) — data.go.kr (15141808 / 15141810)
 //
 // 품목 조회 방식 (2026-11-27 수정)
@@ -38,6 +38,10 @@ const PAGE_ROWS = 1000;
 const ATTEMPT_TIMEOUT_MS = 5000;
 // 조건을 넓혀 가며 여러 번 부를 때 전체에 걸어 두는 시간(넘으면 다른 경로로 넘어갑니다).
 const WIDEN_BUDGET_MS = 9000;
+// 요청 하나가 원천 응답을 기다리는 전체 시간. 화면은 24초에 끊으므로 그 아래로 잡습니다.
+const WALL_BUDGET_MS = 21000;
+// 오늘 날짜에 자료가 없을 때 며칠 전까지 거슬러 올라가 볼지.
+const FALLBACK_DAYS = 3;
 
 // 별칭 → 원천 API의 중분류명(item) + 소분류코드(sclsf)
 const ITEM_ALIASES = [
@@ -161,8 +165,16 @@ const MAFRA_MARKETS = [
   "350301", "350402", "360301", "210001", "210009", "220001", "380201", "370101",
   "370401", "371501", "380101", "380303", "380401", "320101", "320201", "320301",
 ];
-const MAFRA_BUDGET_MS = 12000; // 3차 경로 전체에 걸어 두는 시간(화면은 18초에 끊습니다)
-const MAFRA_CONCURRENCY = 6; // Cloudflare 동시 연결 한도
+const MAFRA_BUDGET_MS = 15000; // 3차 경로 전체에 걸어 두는 시간(화면은 24초에 끊습니다)
+const MAFRA_CONCURRENCY = 8; // 한 번에 동시에 부르는 시장 수
+
+// 첫 묶음으로 쓰는 대표 시장(서울가락·인천남촌·광주각화·대구북부·부산엄궁·수원).
+// 이 여섯 곳에서 그날 경락이 한 건도 없으면 그날은 경락이 없는 날(휴장·경매 전)로 보고
+// 나머지 시장은 부르지 않습니다. 그래야 '오늘 → 어제'로 넘어가는 데 드는 시간이
+// 한 묶음(약 2초)으로 끝납니다. (32곳을 다 돌면 12초라, 오늘·어제를 연달아 돌면
+// 화면 제한 시간 18초를 넘겼습니다.)
+const MAFRA_PROBE_MARKETS = ["110001", "230001", "240001", "220001", "210001", "310101"];
+const MAFRA_ORDERED = MAFRA_PROBE_MARKETS.concat(MAFRA_MARKETS.filter((m) => !MAFRA_PROBE_MARKETS.includes(m)));
 
 // 한 시장분 조회. XML을 정규식으로 풀어 씁니다(Worker에는 DOMParser가 없습니다).
 async function fetchMafraMarket(dateIso, marketCode, code, apiKey, timeoutMs) {
@@ -208,49 +220,82 @@ async function fetchMafraMarket(dateIso, marketCode, code, apiKey, timeoutMs) {
 }
 
 // 농림축산식품 공공데이터포털에서 하루치 경락 자료를 받아 옵니다.
-//   { items, total, partial, markets }   정상 응답(0건 포함)
-//   { error: { kind, ... } }             키 없음·품목 코드 없음·전부 실패
-async function fetchMafra(dateIso, market, item, apiKey) {
+//   { items, total, partial, markets, stoppedEmpty }   정상 응답(0건 포함)
+//   { error: { kind, ... } }                          키 없음·품목 코드 없음·전부 실패
+// opts.deadline  : 이 시각(ms)을 넘기면 남은 시장은 부르지 않습니다.
+// opts.stopIfEmpty: 첫 묶음(대표 시장 6곳)에서 한 건도 없으면 나머지 시장은 부르지 않고
+//                   '그날은 경락 없음'으로 끝냅니다(다음 날짜로 빨리 넘어가기 위해).
+// 시장 호출은 6개씩 묶어 기다리는 대신, 하나가 끝나면 바로 다음 시장을 채우는
+// 방식(연결 6개 유지)입니다. 묶음으로 기다리면 그 묶음에서 느린 시장 하나가
+// 나머지 다섯 자리를 비우게 되어, 32개 시장을 다 도는 데 시간이 모자랐습니다.
+async function fetchMafra(dateIso, market, item, apiKey, opts) {
+  const o = opts || {};
   if (!apiKey) return { error: { kind: "no_key" } };
   const code = findItemCode(item);
   if (!code) return { error: { kind: "no_item_code" } };
 
-  const targets = market ? [market] : MAFRA_MARKETS.slice();
+  const targets = market ? [market] : MAFRA_ORDERED.slice();
   const started = Date.now();
+  const deadline = Math.min(o.deadline || started + MAFRA_BUDGET_MS, started + MAFRA_BUDGET_MS);
   const items = [];
   let total = 0;
   let ok = 0;
   let failed = 0;
   let lastError = null;
-  let skipped = 0;
+  let next = 0;
+  let done = 0;
+  let stoppedEmpty = false;
+  const firstBatch = Math.min(o.probeCount || MAFRA_CONCURRENCY, targets.length);
 
-  for (let i = 0; i < targets.length; i += MAFRA_CONCURRENCY) {
-    if (Date.now() - started > MAFRA_BUDGET_MS) {
-      skipped = targets.length - i;
-      break;
+  const runOne = async (m) => {
+    const left = Math.max(2500, Math.min(8000, deadline - Date.now()));
+    const r = await fetchMafraMarket(dateIso, m, code, apiKey, left);
+    done += 1;
+    if (r.error) {
+      failed += 1;
+      lastError = r.error;
+    } else {
+      ok += 1;
+      total += r.total;
+      for (const it of r.items) items.push(it);
     }
-    const chunk = targets.slice(i, i + MAFRA_CONCURRENCY);
-    const out = await Promise.all(
-      chunk.map((m) => fetchMafraMarket(dateIso, m, code, apiKey, Math.max(3000, MAFRA_BUDGET_MS - (Date.now() - started))))
-    );
-    for (const o of out) {
-      if (o.error) {
-        failed += 1;
-        lastError = o.error;
-      } else {
-        ok += 1;
-        total += o.total;
-        for (const it of o.items) items.push(it);
-        // 1,000건 한도를 넘겨 쌓이지 않게 합니다.
-        if (items.length >= MAFRA_PAGE_ROWS * 4) break;
-      }
+  };
+
+  const running = new Set();
+  const launch = () => {
+    if (next >= targets.length) return;
+    // 남은 시간이 없으면 남은 시장은 부르지 않고 끝냅니다.
+    if (Date.now() > deadline - 2500) {
+      next = targets.length;
+      return;
     }
-    if (items.length >= MAFRA_PAGE_ROWS * 4) break;
+    const m = targets[next];
+    next += 1;
+    const p = runOne(m).finally(() => running.delete(p));
+    running.add(p);
+  };
+
+  for (let k = 0; k < firstBatch; k += 1) launch();
+  while (running.size) {
+    await Promise.race(running);
+    // 대표 시장 묶음이 다 돌았는데 한 건도 없으면 그날은 경락이 없는 것으로 봅니다.
+    if (o.stopIfEmpty && ok > 0 && !items.length && done >= firstBatch) {
+      stoppedEmpty = true;
+      next = targets.length;
+    }
+    // 1,000건 한도를 넘겨 쌓이지 않게 합니다.
+    if (items.length >= MAFRA_PAGE_ROWS * 4) next = targets.length;
+    while (running.size < MAFRA_CONCURRENCY && next < targets.length) {
+      // 대표 시장이 벌써 0건을 돌려줬다면, 첫 묶음 결과를 보고 다음 시장을 부를지 정합니다.
+      if (o.stopIfEmpty && ok > 0 && done < firstBatch) break;
+      launch();
+    }
   }
 
+  const skipped = Math.max(0, targets.length - done);
   const markets = { tried: targets.length, ok, failed, skipped };
   if (!ok) return { error: lastError || { kind: "network" }, markets };
-  return { items, total: Math.max(total, items.length), partial: failed + skipped > 0, markets };
+  return { items, total: Math.max(total, items.length), partial: failed + skipped > 0, markets, stoppedEmpty };
 }
 
 
@@ -261,6 +306,18 @@ function toIsoDate(raw) {
   }
   const now = new Date(Date.now() + 9 * 3600 * 1000);
   return now.toISOString().slice(0, 10);
+}
+
+// 한국 시간 기준 오늘 날짜(YYYY-MM-DD). 서버 시간대와 상관없이 맞춥니다.
+function kstTodayIso() {
+  return new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+}
+
+// '2026-12-03' 에서 하루 전·이틀 전 날짜를 구합니다.
+function shiftIsoDate(iso, deltaDays) {
+  const t = Date.parse(`${iso}T00:00:00Z`);
+  if (!Number.isFinite(t)) return iso;
+  return new Date(t + deltaDays * 86400000).toISOString().slice(0, 10);
 }
 
 function displayName(r) {
@@ -341,7 +398,7 @@ function buildConditions(term) {
 // 한 번의 원천 호출. 결과를 세 갈래로 구분해 돌려줍니다.
 //   { items, total }            정상 응답(0건 포함)
 //   { error: { kind, ... } }    서비스 오류·통신 실패 — 조건을 바꿔도 같은 결과입니다
-async function fetchOnce(baseUrl, params, serviceKey) {
+async function fetchOnce(baseUrl, params, serviceKey, timeoutMs) {
   const qs = new URLSearchParams(params).toString();
   const url = `${baseUrl}?serviceKey=${serviceKey}&${qs}`;
   const controller = typeof AbortController === "function" ? new AbortController() : null;
@@ -349,7 +406,7 @@ async function fetchOnce(baseUrl, params, serviceKey) {
   if (controller) {
     timer = setTimeout(() => {
       try { controller.abort(); } catch (_) {}
-    }, ATTEMPT_TIMEOUT_MS);
+    }, timeoutMs || ATTEMPT_TIMEOUT_MS);
   }
   try {
     const res = await fetch(url, controller ? { signal: controller.signal } : undefined);
@@ -399,18 +456,23 @@ async function fetchOnce(baseUrl, params, serviceKey) {
 }
 
 // 조건을 넓혀 가며 조회합니다. 서비스 오류를 만나면 조건 반복을 즉시 멈춥니다.
-async function queryUpstream(baseUrl, baseParams, conds, serviceKey) {
+// opts.attemptTimeout·opts.widenBudget 은 직전 날짜로 거슬러 올라갈 때 시간을 줄이려고 씁니다.
+async function queryUpstream(baseUrl, baseParams, conds, serviceKey, opts) {
+  const o = opts || {};
+  const attemptTimeout = o.attemptTimeout || ATTEMPT_TIMEOUT_MS;
+  const widenBudget = o.widenBudget || WIDEN_BUDGET_MS;
+  const deadline = o.deadline || 0;
   const started = Date.now();
   for (const cond of conds) {
     // 조건을 넓혀 가며 여러 번 부를 때 전체 시간이 길어지지 않게 상한을 둡니다.
-    if (Date.now() - started > WIDEN_BUDGET_MS) {
+    if (Date.now() - started > widenBudget || (deadline && Date.now() > deadline)) {
       return { items: [], total: 0, cond: null, failed: true, failure: { kind: "timeout" }, tried: cond.label };
     }
     const params = { ...baseParams };
     for (const [k, v] of Object.entries(cond.extra)) {
       if (v !== undefined && v !== null && v !== "") params[k] = String(v);
     }
-    const out = await fetchOnce(baseUrl, params, serviceKey);
+    const out = await fetchOnce(baseUrl, params, serviceKey, attemptTimeout);
     if (out.error) {
       return { items: [], total: 0, cond: null, failed: true, failure: out.error, tried: cond.label };
     }
@@ -431,20 +493,15 @@ function jsonResponse(payload, status) {
   });
 }
 
-export default async function handler(req, res) {
-  const url = new URL(req.url, "http://localhost");
-  const dateIso = toIsoDate(url.searchParams.get("date"));
-  const market = (url.searchParams.get("market") || "").trim();
-  const item = (url.searchParams.get("item") || "").trim();
-  const origin = (url.searchParams.get("origin") || "").trim();
-  const mode = (url.searchParams.get("mode") || "auto").trim();
-
-  const apiKey = process.env.DATA_GO_KR_SERVICE_KEY || process.env.MAFRA_API_KEY;
-  const mafraKey = process.env.MAFRA_OPENAPI_KEY || "";
-  if (!apiKey) {
-    return res.status(200).json({ demo: true, rows: [] });
-  }
-  const serviceKey = encodeURIComponent(decodeURIComponent(apiKey));
+// ── 한 날짜 조회 ────────────────────────────────────────────────
+// 한 날짜에 대해 세 경로(실시간 → 경매원천정보 → 농림축산식품 공공데이터포털)를 차례로
+// 시도하고, 그 날짜의 '품목 기준' 행을 돌려줍니다.
+// 산지 필터는 여기서 걸지 않습니다. '그 날짜에 그 품목 경락이 있었는지'로 직전 경락일을
+// 찾아야 하는데, 산지까지 걸어 0건이 나오면 산지가 없는 날마다 엉뚱하게 날짜를
+// 거슬러 올라가기 때문입니다.
+//   { date, result, source, degraded, failed, itemRows, rows, mafraEmpty }
+async function collectDate(dateIso, ctx) {
+  const { item, market, origin, conds, serviceKey, mafraKey, mode, deadline, quick } = ctx;
 
   const baseParams = {
     returnType: "json",
@@ -453,90 +510,213 @@ export default async function handler(req, res) {
     "cond[trd_clcln_ymd::EQ]": dateIso,
   };
   if (market) baseParams["cond[whsl_mrkt_cd::EQ]"] = market;
+  // 산지는 원천 API에서 직접 걸러야 합니다. 응답을 받은 뒤 자르면
+  // 1,000건 한도 밖의 산지가 빠져 "결과 0건"처럼 보입니다.
   if (origin) baseParams["cond[plor_nm::LIKE]"] = origin;
 
-  const conds = buildConditions(item);
+  // 직전 날짜로 거슬러 올라갈 때는 원천 응답을 오래 기다리지 않습니다(화면 제한 시간).
+  const atOpts = quick ? { attemptTimeout: 2500, widenBudget: 3000, deadline } : { deadline };
+
   const routes = [];
-  const unavailable = () => {
-    res.setHeader("Cache-Control", "no-store");
-    return res.status(503).json({
-      error: "source_unavailable",
-      retryable: true,
-      date: dateIso,
-      item,
-      market,
-      origin,
-      routes,
-      rows: [],
+  let result = { items: [], total: 0, cond: null, failed: false, failure: null };
+  let source = "realtime";
+  let degraded = false;
+  let mafraEmpty = false;
+  let mafraMarkets = null;
+
+  // 1) 실시간 경매정보 (기본 경로)
+  if (mode !== "origin") {
+    result = await queryUpstream(REALTIME_URL, baseParams, conds, serviceKey, atOpts);
+    routes.push({ provider: "realtime", date: dateIso, failed: result.failed, error: result.failure });
+  } else {
+    result.failed = true; // mode=origin 이면 처음부터 경매원천정보만 씁니다
+    result.failure = { kind: "skipped" };
+  }
+
+  // 2) 기본 경로가 죽었거나 결과가 비었으면 경매원천정보(마감 후 확정 데이터)로 넘어갑니다.
+  if (result.failed || (!result.items.length && market)) {
+    const alt = await queryUpstream(ORIGIN_URL, baseParams, conds, serviceKey, atOpts);
+    routes.push({ provider: "origin", date: dateIso, failed: alt.failed, error: alt.failure });
+    if (!alt.failed) {
+      // 다른 경로에서 정상 응답을 받았습니다(0건이어도 '응답을 받은' 것입니다).
+      degraded = result.failed && mode !== "origin" ? true : degraded;
+      result = alt;
+      source = "origin";
+    }
+  }
+
+  // 3) 위 두 경로가 모두 죽었거나 2차가 0건이면 마지막으로 농림축산식품
+  //    공공데이터포털 오픈 API를 한 번 더 시도합니다(정식 키가 있을 때만).
+  if (result.failed || (degraded && !result.items.length)) {
+    const mf = await fetchMafra(dateIso, market, item, mafraKey, {
+      deadline,
+      stopIfEmpty: !!quick || !!ctx.stopIfEmpty,
+      // '그날 경락이 있는지'만 빨리 보는 것이므로 대표 시장 2곳(서울가락·인천남촌)만 봅니다.
+      // 8곳을 보면 그 중 느린 시장 하나가 확인 시간을 잡아먹어, 뒤이을 전국 조회 시간을 뺏겼습니다.
+      probeCount: 2,
     });
-  };
+    routes.push({ provider: "mafra", date: dateIso, failed: !!mf.error, error: mf.error || null, markets: mf.markets || null });
+    if (!mf.error) {
+      degraded = true;
+      result = { items: mf.items.map(mapMafraRow), total: mf.total, cond: "openapi codes", failed: false, failure: null, mapped: true };
+      source = "mafra";
+      mafraEmpty = !mf.items.length;
+      mafraMarkets = mf.markets || null;
+    }
+  }
+
+  const needle = item.toLowerCase();
+  const itemRows = (result.mapped ? result.items : result.items.map(mapRow))
+    .filter((r) => !needle || r.haystack.toLowerCase().includes(needle))
+    .sort((a, b) => String(b.sbidtime).localeCompare(String(a.sbidtime)));
+  const rows = itemRows.filter((r) => !origin || r.sanname.includes(origin));
+
+  return { date: dateIso, result, source, degraded, failed: !!result.failed, itemRows, rows, mafraEmpty, mafraMarkets, routes };
+}
+
+async function handleAuction(context) {
+  const { request, env } = context;
+  const url = new URL(request.url);
+  const requestedDate = toIsoDate(url.searchParams.get("date"));
+  const market = (url.searchParams.get("market") || "").trim();
+  const item = (url.searchParams.get("item") || "").trim();
+  const origin = (url.searchParams.get("origin") || "").trim();
+  const mode = (url.searchParams.get("mode") || "auto").trim();
+
+  const apiKey = env.DATA_GO_KR_SERVICE_KEY || env.MAFRA_API_KEY;
+  const mafraKey = env.MAFRA_OPENAPI_KEY || "";
+  if (!apiKey) {
+    return jsonResponse({ demo: true, rows: [] });
+  }
+  const serviceKey = encodeURIComponent(decodeURIComponent(apiKey));
+
+  // ── 직전 경락일 자동 조회 ──────────────────────────────────────
+  // 오늘 날짜로 조회했는데 아직 경락이 없으면(아침 경매 전·휴장일·원천 장애) 빈 화면이나
+  // 오류만 보여 주지 않고, 하루씩 거슬러 올라가 가장 최근 경락일 자료를 보여 줍니다.
+  //   요청 날짜가 오늘(한국 시간) 이후면 자동으로 켜지고, 지난 날짜를 직접 고르면 그 날짜
+  //   그대로 조회합니다(그 날 자료가 없으면 없다고 보여 주는 것이 맞습니다).
+  //   fallbackLatest=1 / autoLatest=1 로 강제로 켜고, =0 으로 끌 수 있습니다.
+  const flag = (url.searchParams.get("fallbackLatest") || url.searchParams.get("autoLatest") || "").trim();
+  const todayIso = kstTodayIso();
+  const wantFallback = flag ? !/^(0|false|no|off)$/i.test(flag) : requestedDate >= todayIso;
+
+  const dates = [requestedDate];
+  if (wantFallback) {
+    for (let i = 1; i <= FALLBACK_DAYS; i += 1) dates.push(shiftIsoDate(requestedDate, -i));
+  }
+
+  const routes = [];
+  const checkedDates = [];
+  const startedAt = Date.now();
+  const deadline = startedAt + WALL_BUDGET_MS;
+  let chosen = null;
+  let lastAttempt = null;
+  let anyAnswered = false;
 
   try {
-    let result = { items: [], total: 0, cond: null, failed: false, failure: null };
-    let source = "realtime";
-    let degraded = false;
+    for (let i = 0; i < dates.length; i += 1) {
+      // 남은 시간이 한 날짜를 더 볼 만큼 없으면 여기서 멈춥니다(화면은 18초에 끊습니다).
+      if (i > 0 && Date.now() > deadline - 2500) break;
 
-    if (mode !== "origin") {
-      result = await queryUpstream(REALTIME_URL, baseParams, conds, serviceKey);
-      routes.push({ provider: "realtime", failed: result.failed, error: result.failure });
-    } else {
-      result.failed = true;
-      result.failure = { kind: "skipped" };
-    }
+      const got = await collectDate(dates[i], {
+        item,
+        market,
+        origin,
+        conds: buildConditions(item),
+        serviceKey,
+        mafraKey,
+        mode,
+        deadline,
+        quick: i > 0,
+        // 오늘 날짜는 '경락이 아직 없는 날'일 가능성이 커서, 대표 시장 묶음에서 0건이면
+        // 나머지 시장을 다 돌지 않고 곧바로 어제로 넘어갑니다.
+        stopIfEmpty: wantFallback && i === 0 && mode !== "origin",
+      });
 
-    if (result.failed || (!result.items.length && market)) {
-      const alt = await queryUpstream(ORIGIN_URL, baseParams, conds, serviceKey);
-      routes.push({ provider: "origin", failed: alt.failed, error: alt.failure });
-      if (!alt.failed) {
-        degraded = result.failed && mode !== "origin" ? true : degraded;
-        result = alt;
-        source = "origin";
+      lastAttempt = got;
+      routes.push(...got.routes);
+      checkedDates.push({ date: dates[i], source: got.source, failed: got.failed, rows: got.itemRows.length, markets: got.mafraMarkets });
+      if (!got.failed) anyAnswered = true;
+
+      // 그 날짜에 그 품목 경락이 있으면 그 날짜로 확정합니다.
+      if (!got.failed && got.itemRows.length) {
+        chosen = got;
+        break;
       }
     }
+  } catch (err) {
+    return jsonResponse({ error: "upstream_failed", retryable: true, detail: String(err), rows: [] }, 502);
+  }
 
-    // 3) 위 두 경로가 모두 죽었거나 1차 장애 뒤 2차가 0건이면 마지막으로
-    //    농림축산식품 공공데이터포털 오픈 API를 한 번 더 시도합니다.
-    if (result.failed || (degraded && !result.items.length)) {
-      const mf = await fetchMafra(dateIso, market, item, mafraKey);
-      routes.push({ provider: "mafra", failed: !!mf.error, error: mf.error || null, markets: mf.markets || null });
-      if (!mf.error) {
-        degraded = true;
-        result = { items: mf.items.map(mapMafraRow), total: mf.total, cond: "openapi codes", failed: false, failure: null, mapped: true };
-        source = "mafra";
-      }
-    }
+  const unavailable = () =>
+    jsonResponse(
+      {
+        error: "source_unavailable",
+        retryable: true,
+        date: requestedDate,
+        requestedDate,
+        item,
+        market,
+        origin,
+        routes,
+        checkedDates,
+        rows: [],
+      },
+      503
+    );
 
-    if (result.failed) {
-      return unavailable();
-    }
-
-    const needle = item.toLowerCase();
-    const rows = (result.mapped ? result.items : result.items.map(mapRow))
-      .filter((r) => !needle || r.haystack.toLowerCase().includes(needle))
-      .filter((r) => !origin || r.sanname.includes(origin))
-      .sort((a, b) => String(b.sbidtime).localeCompare(String(a.sbidtime)));
-
-    for (const r of rows) delete r.haystack;
-
-    if (degraded && !rows.length) {
-      return unavailable();
-    }
-
-    res.setHeader("Cache-Control", "public, s-maxage=60, stale-while-revalidate=300");
-    return res.status(200).json({
+  // 조회한 날짜가 모두 '원천 장애'였을 때만 지금처럼 장애로 알립니다.
+  if (!chosen) {
+    if (!anyAnswered) return unavailable();
+    // 원천은 정상으로 답했지만 그 기간에 경락이 없었던 경우(휴장 등).
+    // 이때는 장애가 아니라 '내역 없음'이 맞으므로 200 + 빈 결과로 돌려줍니다.
+    return jsonResponse({
       demo: false,
-      source,
-      degraded,
-      date: dateIso,
+      source: lastAttempt ? lastAttempt.source : "none",
+      degraded: true,
+      date: requestedDate,
+      resolvedDate: requestedDate,
+      requestedDate,
+      isFallbackDate: false,
       item,
       market,
-      matched: result.cond,
-      total: result.total,
-      truncated: result.total > rows.length,
-      rows,
+      matched: null,
+      total: 0,
+      truncated: false,
+      checkedDates,
+      rows: [],
     });
-  } catch (err) {
-    res.setHeader("Cache-Control", "no-store");
-    return res.status(502).json({ error: "upstream_failed", retryable: true, detail: String(err), rows: [] });
   }
+
+  const rows = chosen.rows.slice();
+  for (const r of rows) delete r.haystack;
+
+  const isFallbackDate = chosen.date !== requestedDate;
+  return jsonResponse({
+    demo: false,
+    source: chosen.source,
+    degraded: chosen.degraded,
+    date: chosen.date,
+    resolvedDate: chosen.date,
+    requestedDate,
+    isFallbackDate,
+    item,
+    market,
+    matched: chosen.result.cond,
+    total: chosen.result.total,
+    truncated: chosen.result.total > rows.length,
+    checkedDates,
+    rows,
+  });
+}
+
+// Vercel 요청/응답을 Cloudflare Pages Functions와 같은 모양으로 맞춰 줍니다.
+export default async function handler(req, res) {
+  const url = new URL(req.url || "/", `http://${(req.headers && req.headers.host) || "localhost"}`);
+  const request = new Request(url.toString(), { method: "GET" });
+  const response = await handleAuction({ request, env: process.env });
+  const body = await response.text();
+  res.statusCode = response.status;
+  response.headers.forEach((v, k) => res.setHeader(k, v));
+  res.end(body);
 }

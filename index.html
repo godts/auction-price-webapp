@@ -91,6 +91,12 @@
       color: var(--warn);
       border: 1px solid var(--warn-border);
     }
+    /* 요청한 날짜에 경락이 아직 없어 직전 경락일 자료를 보여 줄 때 */
+    .badge.fb {
+      background: #e0f2fe;
+      color: #075985;
+      border: 1px solid #bae6fd;
+    }
     .panel {
       background: var(--card);
       border: 1px solid var(--border);
@@ -454,6 +460,22 @@
     /* 안내 아래에 붙는 '다시 시도' 버튼 */
     .retry-bar { display: none; margin: 0 0 12px; text-align: center; }
     .retry-bar.show { display: block; }
+    /* 요청한 날짜에 경락이 아직 없어 직전 경락일 자료를 보여 줄 때의 안내.
+       오늘 가격으로 오해하지 않도록 통신 안내와 다른 색으로 띄웁니다. */
+    .fallback-note {
+      display: none;
+      margin: 0 0 12px;
+      padding: 9px 11px;
+      border: 1px solid #bae6fd;
+      border-radius: 10px;
+      background: #f0f9ff;
+      color: #075985;
+      font-size: 12.5px;
+      line-height: 1.5;
+      word-break: keep-all;
+    }
+    .fallback-note.show { display: block; }
+    .fallback-note b { color: #0369a1; white-space: nowrap; }
     .hide { display: none !important; }
     .empty {
       text-align: center;
@@ -649,6 +671,7 @@
     </section>
 
     <p class="stale-note" id="staleNotice" role="status" aria-live="polite"></p>
+    <p class="fallback-note" id="fallbackNotice" role="status" aria-live="polite"></p>
     <div class="retry-bar" id="retryBar">
       <button id="retryBtn" class="btn" type="button">다시 시도</button>
     </div>
@@ -754,7 +777,10 @@
 
     // 느린 이전 요청이 뒤늦게 도착해 최신 결과를 덮어쓰지 않게 순번으로 막고,
     // 응답이 없는 채로 오래 기다리지 않게 타임아웃을 겁니다.
-    const REQUEST_TIMEOUT_MS = 18000;
+    // 27초인 이유: 오늘 경락이 없어 직전 경락일 자료를 찾을 때 서버가 전국 도매시장을
+    // 하루씩 거슬러 올라가며 확인하므로 15초 안팎이 걸립니다. 그 답이 화면에 닿기 전에
+    // 끊어 버리면 '연결 지연' 오류가 되어 버립니다.
+    const REQUEST_TIMEOUT_MS = 27000;
     let requestSeq = 0;
     let activeController = null;
 
@@ -839,7 +865,47 @@
       modeBadge.textContent = text;
       modeBadge.classList.toggle("demo", kind === "demo");
       modeBadge.classList.toggle("stale", kind === "stale");
-      modeBadge.title = kind === "stale" ? "통신이 불안정해 직전에 받은 값을 그대로 보여주고 있습니다" : "";
+      modeBadge.classList.toggle("fb", kind === "fb");
+      modeBadge.title =
+        kind === "stale"
+          ? "통신이 불안정해 직전에 받은 값을 그대로 보여주고 있습니다"
+          : kind === "fb"
+            ? "요청하신 날짜에는 아직 경락이 없어 가장 최근 경락일 자료를 보여주고 있습니다"
+            : "";
+    }
+
+    // ── 직전 경락일 안내 ──────────────────────────────────────
+    // 오늘 날짜로 조회했는데 아직 경락이 없으면 서버가 직전 경락일 자료를 보내 줍니다.
+    // 그때는 어제 가격을 오늘 가격으로 오해하지 않도록 화면 위에 기준 날짜를 밝힙니다.
+    let shownFallback = null; // { requested: "2026-12-03", resolved: "2026-12-02" } 또는 null
+
+    function dateLabel(iso) {
+      if (!iso || iso.length !== 10) return "";
+      return `${Number(iso.slice(5, 7))}월 ${Number(iso.slice(8, 10))}일`;
+    }
+
+    function showFallbackNotice(info) {
+      const el = document.getElementById("fallbackNotice");
+      if (!el) return;
+      if (!info) {
+        el.textContent = "";
+        el.classList.remove("show");
+        return;
+      }
+      el.innerHTML = `<b>${info.requested}</b> 경락 내역이 아직 없어 가장 최근 경락일(<b>${info.resolved}</b>) 기준 시세를 보여드리고 있어요.`;
+      el.classList.add("show");
+    }
+
+    // 응답에서 실제로 자료를 가져온 경락일을 읽습니다.
+    function fallbackOf(json, cond) {
+      // 날짜 문자열만 받습니다(안내 문구에 그대로 넣기 전에 숫자·하이픈만 남김).
+      const requested = String(json.requestedDate || "").slice(0, 10).replace(/[^0-9-]/g, "");
+      const resolved = String(json.resolvedDate || json.date || "").slice(0, 10).replace(/[^0-9-]/g, "");
+      if (!json.isFallbackDate || !resolved) return null;
+      const req = requested || (cond.date && cond.date.length === 8
+        ? `${cond.date.slice(0, 4)}-${cond.date.slice(4, 6)}-${cond.date.slice(6, 8)}`
+        : "");
+      return { requested: req, resolved };
     }
 
     function showStaleNotice(text) {
@@ -922,6 +988,8 @@
       setNoticeLoading(false);
       showRetry();
       if (lastRows.length) return; // 이미 나온 값이 있으면 표는 그대로 둡니다
+      shownFallback = null;
+      showFallbackNotice(null);
       const stats = document.querySelector(".stats");
       if (stats) stats.classList.add("hide");
       const tableWrap = document.querySelector(".table-wrap");
@@ -944,9 +1012,9 @@
       showToast.timer = setTimeout(() => (t.style.display = "none"), ms || 2600);
     }
 
-    function saveLiveCache(cond, rows, total, at) {
+    function saveLiveCache(cond, rows, total, at, fb) {
       try {
-        localStorage.setItem(CACHE_KEY, JSON.stringify({ v: 1, cond, rows, total, at }));
+        localStorage.setItem(CACHE_KEY, JSON.stringify({ v: 1, cond, rows, total, at, fb: fb || null }));
       } catch (_) {}
     }
 
@@ -1367,7 +1435,11 @@
         // 화면 폭에 맞는 안내 한 줄로 대신합니다.
         tbody.innerHTML = "";
         if (emptyEl) {
-          emptyEl.textContent = isIdle ? IDLE_HINT : "조건에 맞는 경락 내역이 없습니다.";
+          emptyEl.textContent = isIdle
+            ? IDLE_HINT
+            : shownFallback
+              ? `${dateLabel(shownFallback.resolved)} 경락 내역에는 조건에 맞는 자료가 없습니다.`
+              : "조건에 맞는 경락 내역이 없습니다.";
           emptyEl.classList.add("show");
         }
         if (tableWrap) tableWrap.style.display = "none";
@@ -1507,6 +1579,7 @@
       let isLive = false;
       let total = 0;
       let serverDown = false; // 서버가 '모든 조회 경로 실패'를 알려 온 경우
+      let fbInfo = null; // 요청한 날짜 대신 직전 경락일 자료를 받은 경우 그 기준
 
       try {
         const params = new URLSearchParams(cond);
@@ -1520,6 +1593,7 @@
             rows = json.rows;
             isLive = !json.demo;
             total = Number(json.total || rows.length || 0);
+            fbInfo = fallbackOf(json, cond);
           }
         } else if (res.status === 503 || res.status >= 500) {
           // 서버가 '모든 조회 경로가 실패했다'고 알려 온 경우.
@@ -1558,6 +1632,8 @@
           setBadge("연결 지연 · 저장된 값", "stale");
           showStaleNotice(MSG_FAILED);
           showRetry();
+          shownFallback = cached.fb || null;
+          showFallbackNotice(shownFallback);
           render(cached.rows, cached.cond.item);
           return;
         }
@@ -1581,6 +1657,8 @@
         hideSourceDown();
         setBadge("샘플 데이터", "demo");
         clearStaleNotice();
+        shownFallback = null;
+        showFallbackNotice(null);
         render(sample, cond.item);
         return;
       }
@@ -1592,9 +1670,14 @@
       shownAt = Date.now();
       lastTotal = total;
       hideSourceDown();
-      setBadge(isLive ? "실시간 연동" : "샘플 데이터", isLive ? "live" : "demo");
+      // 요청한 날짜에 경락이 아직 없어 직전 경락일 자료를 받았다면, 어느 날짜 기준인지
+      // 화면 위 안내와 배지·표 제목에 붙입니다(오늘 가격으로 오해하지 않도록).
+      shownFallback = fbInfo;
+      showFallbackNotice(fbInfo);
+      if (fbInfo) setBadge("최근 경락일", "fb");
+      else setBadge(isLive ? "실시간 연동" : "샘플 데이터", isLive ? "live" : "demo");
       clearStaleNotice();
-      if (isLive && rows.length) saveLiveCache(cond, rows, total, shownAt);
+      if (isLive && rows.length) saveLiveCache(cond, rows, total, shownAt, fbInfo);
       render(rows, cond.item);
     }
 
@@ -1635,6 +1718,8 @@
       document.getElementById("qtyNote").textContent = "-";
 
       paintRows(); // lastRows가 비어 있으므로 입력 안내 한 줄만 그려집니다
+      shownFallback = null;
+      showFallbackNotice(null);
     }
 
     // 통신에 실패한 첫 화면에서만 쓰는 대체 데이터(예전과 같은 조건별 샘플)
@@ -1661,9 +1746,11 @@
 
       const title = document.getElementById("resultTitle");
       const moreThanShown = lastTotal > rows.length;
-      title.textContent = moreThanShown
+      // 직전 경락일 자료를 보여 줄 때는 표 제목에도 기준 날짜를 붙입니다.
+      const fbNote = shownFallback ? ` · ${dateLabel(shownFallback.resolved)} 기준` : "";
+      title.textContent = (moreThanShown
         ? `${item || "전체"} 경락 내역 (전체 ${fmt(lastTotal)}건 중 최신 ${rows.length}건)`
-        : `${item || "전체"} 경락 내역 (${rows.length}건)`;
+        : `${item || "전체"} 경락 내역 (${rows.length}건)`) + fbNote;
       const basis = moreThanShown ? `표시된 ${rows.length}건 기준` : "선택 조건 기준";
       document.getElementById("avgNote").textContent = outliers.length
         ? `${basis} · 이상치 ${outliers.length}건 제외`
@@ -1775,9 +1862,13 @@
       // 화면에 보이는 값의 조건을 그대로 적습니다(통신이 끊겨 이전 조건 값이 남아 있을 수 있으므로).
       const c = shownCond || condOfInputs();
       const item = c.item || "전체";
-      const dateText = c.date && c.date.length === 8
-        ? `${c.date.slice(0, 4)}-${c.date.slice(4, 6)}-${c.date.slice(6, 8)}`
-        : dateInput.value;
+      // 직전 경락일 자료를 보여 주는 중이면 그 기준 날짜로 적습니다(어제 값을 오늘 값으로
+      // 잘못 적어 밴드·카톡에 올리지 않도록).
+      const dateText = shownFallback
+        ? shownFallback.resolved
+        : c.date && c.date.length === 8
+          ? `${c.date.slice(0, 4)}-${c.date.slice(4, 6)}-${c.date.slice(6, 8)}`
+          : dateInput.value;
       const normals = lastRows.filter((r) => !r.outlier);
       const statRows = normals.length ? normals : lastRows;
       const avg = Math.round(statRows.reduce((s, r) => s + Number(r.cost || 0), 0) / statRows.length);
@@ -1787,6 +1878,8 @@
         .reduce((a, b) => (Number(b.cost) < Number(a.cost) ? b : a), statRows[0]);
       const excluded = lastRows.length - normals.length;
       const text = `[${dateText} ${item} 경락가 요약]\n· 평균: ${fmt(avg)}원\n· 최고: ${fmt(maxRow.cost)}원 (${maxRow.whsalname} · ${maxRow.std})\n· 최저: ${fmt(minRow.cost)}원 (${minRow.whsalname} · ${minRow.std})\n· 조회: ${lastRows.length}건${
+        shownFallback ? `\n· ${shownFallback.requested} 경락은 아직 없어 ${dateText} 기준입니다` : ""
+      }${
         excluded ? `\n· 이상치 ${excluded}건 제외` : ""
       }`;
       try {
