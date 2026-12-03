@@ -1,6 +1,6 @@
-// Serverless proxy for Korean wholesale agricultural auction prices
-// Works on Vercel (/api/auction) or Cloudflare Pages Functions / Node.js
-// Requires env.DATA_GO_KR_SERVICE_KEY (or MAFRA_API_KEY) from data.go.kr (15141808 / 15141810)
+// Vercel Serverless Function — /api/auction (백업 경로)
+// Cloudflare Pages Functions functions/api/auction.js와 로직·응답 형식이 동일합니다.
+// 필요 환경변수: DATA_GO_KR_SERVICE_KEY (또는 MAFRA_API_KEY) — data.go.kr (15141808 / 15141810)
 //
 // 품목 조회 방식 (2026-11-27 수정)
 // ------------------------------------------------------------------
@@ -11,10 +11,27 @@
 // 이 프록시는 대신 품목명(gds_mclsf_nm / gds_sclsf_nm / corp_gds_item_nm)으로
 // 조회합니다. 정확한 품목명을 먼저 보고, 없으면 부분 일치로 넓혀 갑니다.
 // '쥬키니'처럼 품목명이 아닌 별칭은 ITEM_ALIASES에서 실제 품목명으로 바꿔 줍니다.
+//
+// 원천 장애 대응 (2026-12-03 수정)
+// ------------------------------------------------------------------
+// 원천이 죽어 있으면(게이트웨이가 OpenAPI_ServiceResponse/cmmMsgHeader 오류를 돌려줌)
+// 조건을 바꿔 5번 다시 부르는 것은 의미가 없습니다. 같은 서버가 같은 오류를 돌려주기
+// 때문입니다. 그래서 이제는
+//   1) 첫 호출에서 '서비스 오류'를 만나면 그 자리에서 조건 반복을 멈추고,
+//   2) 곧바로 다른 경로(경매원천정보 = 마감 후 확정 데이터)로 한 번 넘어가며,
+//   3) 그 경로까지 실패하면 200 + 빈 결과가 아니라 503 + error:"source_unavailable"을
+//      돌려줍니다. 화면은 이 값으로 "일시적 연결 지연" 안내를 띄웁니다.
+// 200에 rows:[]를 돌려주면 화면이 '조회 결과 없음'과 '원천 장애'를 구분하지 못해
+// 아무 안내 없이 '-'만 보이던 것이 원인이었습니다.
 
 const REALTIME_URL = "https://apis.data.go.kr/B552845/katRealTime2/trades2";
 const ORIGIN_URL = "https://apis.data.go.kr/B552845/katOrigin/trades";
 const PAGE_ROWS = 1000;
+// 한 번의 원천 호출에 걸어 두는 시간. 이 시간을 넘기면 그 호출은 실패로 보고
+// 다음 조건으로 넘어가지 않고 곧바로 다른 경로로 넘어갑니다.
+const ATTEMPT_TIMEOUT_MS = 5000;
+// 조건을 넓혀 가며 여러 번 부를 때 전체에 걸어 두는 시간(넘으면 다른 경로로 넘어갑니다).
+const WIDEN_BUDGET_MS = 9000;
 
 // 별칭 → 원천 API의 중분류명(item) + 소분류코드(sclsf)
 const ITEM_ALIASES = [
@@ -109,29 +126,97 @@ function buildConditions(term) {
   return conds;
 }
 
-async function queryUpstream(baseUrl, baseParams, conds, serviceKey) {
-  for (const cond of conds) {
-    const params = new URLSearchParams(baseParams);
-    for (const [k, v] of Object.entries(cond.extra)) {
-      if (v !== undefined && v !== null && v !== "") params.set(k, String(v));
-    }
-    const url = `${baseUrl}?serviceKey=${serviceKey}&${params.toString()}`;
-    let body;
+// 한 번의 원천 호출. 결과를 세 갈래로 구분해 돌려줍니다.
+//   { items, total }            정상 응답(0건 포함)
+//   { error: { kind, ... } }    서비스 오류·통신 실패 — 조건을 바꿔도 같은 결과입니다
+async function fetchOnce(baseUrl, params, serviceKey) {
+  const qs = new URLSearchParams(params).toString();
+  const url = `${baseUrl}?serviceKey=${serviceKey}&${qs}`;
+  const controller = typeof AbortController === "function" ? new AbortController() : null;
+  let timer = 0;
+  if (controller) {
+    timer = setTimeout(() => {
+      try { controller.abort(); } catch (_) {}
+    }, ATTEMPT_TIMEOUT_MS);
+  }
+  try {
+    const res = await fetch(url, controller ? { signal: controller.signal } : undefined);
+    let data = null;
     try {
-      const res = await fetch(url);
-      const data = await res.json();
-      body = data?.response?.body;
+      data = await res.json();
     } catch (_) {
-      continue;
+      data = null;
     }
-    if (!body) continue;
-    let items = body?.items?.item ?? [];
+
+    // 원천이 죽었을 때 오는 표준 오류 형식
+    // { OpenAPI_ServiceResponse: { cmmMsgHeader: { errMsg, returnAuthMsg, returnReasonCode } } }
+    const header = data && data.OpenAPI_ServiceResponse && data.OpenAPI_ServiceResponse.cmmMsgHeader;
+    if (header) {
+      return {
+        error: {
+          kind: "service",
+          code: String(header.returnReasonCode || ""),
+          message: String(header.errMsg || header.returnAuthMsg || ""),
+        },
+      };
+    }
+
+    const body = data && data.response ? data.response.body : null;
+    if (!body) {
+      return { error: { kind: res.ok ? "shape" : "http", code: String(res.status || "") } };
+    }
+    const resultCode = data.response.header ? String(data.response.header.resultCode || "") : "00";
+    if (resultCode && resultCode !== "00") {
+      return {
+        error: {
+          kind: "service",
+          code: resultCode,
+          message: String((data.response.header && data.response.header.resultMsg) || ""),
+        },
+      };
+    }
+
+    let items = body.items ? body.items.item : [];
     if (!Array.isArray(items)) items = items ? [items] : [];
-    if (items.length) {
-      return { items, total: Number(body?.totalCount || items.length), cond: cond.label };
+    return { items, total: Number(body.totalCount || items.length) };
+  } catch (_) {
+    return { error: { kind: "network" } };
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+// 조건을 넓혀 가며 조회합니다. 서비스 오류를 만나면 조건 반복을 즉시 멈춥니다.
+async function queryUpstream(baseUrl, baseParams, conds, serviceKey) {
+  const started = Date.now();
+  for (const cond of conds) {
+    // 조건을 넓혀 가며 여러 번 부를 때 전체 시간이 길어지지 않게 상한을 둡니다.
+    if (Date.now() - started > WIDEN_BUDGET_MS) {
+      return { items: [], total: 0, cond: null, failed: true, failure: { kind: "timeout" }, tried: cond.label };
+    }
+    const params = { ...baseParams };
+    for (const [k, v] of Object.entries(cond.extra)) {
+      if (v !== undefined && v !== null && v !== "") params[k] = String(v);
+    }
+    const out = await fetchOnce(baseUrl, params, serviceKey);
+    if (out.error) {
+      return { items: [], total: 0, cond: null, failed: true, failure: out.error, tried: cond.label };
+    }
+    if (out.items.length) {
+      return { items: out.items, total: out.total, cond: cond.label, failed: false, failure: null };
     }
   }
-  return { items: [], total: 0, cond: null };
+  return { items: [], total: 0, cond: null, failed: false, failure: null };
+}
+
+function jsonResponse(payload, status) {
+  return new Response(JSON.stringify(payload), {
+    status: status || 200,
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": status && status !== 200 ? "no-store" : "public, s-maxage=60, stale-while-revalidate=300",
+    },
+  });
 }
 
 export default async function handler(req, res) {
@@ -155,24 +240,47 @@ export default async function handler(req, res) {
     "cond[trd_clcln_ymd::EQ]": dateIso,
   };
   if (market) baseParams["cond[whsl_mrkt_cd::EQ]"] = market;
-  // 산지는 원천 API에서 직접 걸러야 합니다. 응답을 받은 뒤 자르면
-  // 1,000건 한도 밖의 산지가 빠져 "결과 0건"처럼 보입니다.
   if (origin) baseParams["cond[plor_nm::LIKE]"] = origin;
 
   const conds = buildConditions(item);
+  const routes = [];
+  const unavailable = () => {
+    res.setHeader("Cache-Control", "no-store");
+    return res.status(503).json({
+      error: "source_unavailable",
+      retryable: true,
+      date: dateIso,
+      item,
+      market,
+      origin,
+      routes,
+      rows: [],
+    });
+  };
 
   try {
-    // 1) 실시간 경매정보: 오늘과 최근 며칠을 전 시장 대상으로 줍니다.
-    let result = { items: [], total: 0, cond: null };
+    let result = { items: [], total: 0, cond: null, failed: false, failure: null };
     let source = "realtime";
+    let degraded = false;
+
     if (mode !== "origin") {
       result = await queryUpstream(REALTIME_URL, baseParams, conds, serviceKey);
+      routes.push({ provider: "realtime", failed: result.failed, error: result.failure });
+    } else {
+      result.failed = true;
+      result.failure = { kind: "skipped" };
     }
 
-    // 2) 비어 있으면 경매원천정보(마감 후 확정 데이터). 이 API는 시장 코드가 있어야 응답합니다.
-    if (!result.items.length && market) {
-      result = await queryUpstream(ORIGIN_URL, baseParams, conds, serviceKey);
-      source = "origin";
+    if (result.failed || (!result.items.length && market)) {
+      const alt = await queryUpstream(ORIGIN_URL, baseParams, conds, serviceKey);
+      routes.push({ provider: "origin", failed: alt.failed, error: alt.failure });
+      if (!alt.failed) {
+        degraded = result.failed && mode !== "origin" ? true : degraded;
+        result = alt;
+        source = "origin";
+      } else if (result.failed) {
+        return unavailable();
+      }
     }
 
     const needle = item.toLowerCase();
@@ -184,10 +292,15 @@ export default async function handler(req, res) {
 
     for (const r of rows) delete r.haystack;
 
+    if (degraded && !rows.length) {
+      return unavailable();
+    }
+
     res.setHeader("Cache-Control", "public, s-maxage=60, stale-while-revalidate=300");
     return res.status(200).json({
       demo: false,
       source,
+      degraded,
       date: dateIso,
       item,
       market,
@@ -197,6 +310,7 @@ export default async function handler(req, res) {
       rows,
     });
   } catch (err) {
-    return res.status(502).json({ error: "upstream_failed", detail: String(err) });
+    res.setHeader("Cache-Control", "no-store");
+    return res.status(502).json({ error: "upstream_failed", retryable: true, detail: String(err), rows: [] });
   }
 }
