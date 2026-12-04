@@ -280,6 +280,107 @@
     .recent-chip.active:active { background: var(--primary); }
     .recent-chip:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
     .recent-chip.active { font-weight: 800; }
+    /* ── 산지별 시장 선택 칩 ────────────────────────────────────
+       산지를 고르면 그 산지의 물량이 실제로 거래된 도매시장을 칩으로 보여 줍니다.
+       '전체'가 그 산지의 모든 시장, 나머지는 시장별 거래 건수입니다. 누르면 그 시장만.
+       손가락으로 누르기 쉽게 높이 44px·글씨 15px 이상으로 둡니다. */
+    .origin-market-bar {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px dashed var(--border);
+    }
+    .origin-market-bar.hide { display: none; }
+    .om-head {
+      font-size: 14px;
+      font-weight: 800;
+      color: #3a4a3f;
+      margin-bottom: 8px;
+      line-height: 1.35;
+      word-break: keep-all;
+    }
+    .om-head .om-origin { color: var(--primary); }
+    .om-head .om-hint { font-weight: 600; color: var(--muted); }
+    .origin-market-bar .chips { gap: 7px; }
+    .om-chip {
+      min-height: 44px;
+      padding: 9px 14px;
+      font-size: 15px;
+      font-weight: 600;
+      line-height: 1.25;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+      transition: background-color 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+    }
+    .om-chip:active { background: #eef2ee; }
+    .om-chip.active:active { background: var(--primary); }
+    .om-chip:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+    .om-chip.active { font-weight: 800; }
+    .om-empty { font-size: 14px; line-height: 1.5; color: var(--muted); }
+    /* ── 산지 자동완성 드롭다운 ─────────────────────────────────
+       산지 입력창 바로 아래에 붙습니다. 연세가 많은 분이 폰에서도 보기·누르기
+       쉽도록 항목 높이 44px 이상, 글씨 15px 이상으로 넉넉히 둡니다. */
+    .suggest {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: calc(100% + 5px);
+      z-index: 60;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      box-shadow: 0 10px 26px rgba(18, 60, 38, 0.18), 0 2px 6px rgba(18, 60, 38, 0.08);
+      padding: 5px;
+      max-height: min(56svh, 360px);
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+    .suggest[hidden] { display: none; }
+    .suggest-head {
+      padding: 8px 10px 4px;
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--muted);
+    }
+    .suggest-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+      min-height: 46px;
+      padding: 9px 11px;
+      border: 0;
+      border-radius: 9px;
+      background: transparent;
+      color: var(--text);
+      font-size: 16px;
+      font-weight: 600;
+      line-height: 1.3;
+      text-align: left;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+    }
+    .suggest-item:hover,
+    .suggest-item.active { background: var(--primary-soft); }
+    .suggest-item.active { box-shadow: inset 0 0 0 1px var(--primary); }
+    .suggest-item:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+    .suggest-item .si-name { min-width: 0; overflow-wrap: anywhere; }
+    .suggest-item .si-count {
+      flex: 0 0 auto;
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--primary);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .suggest-empty {
+      padding: 12px 10px;
+      font-size: 14px;
+      line-height: 1.5;
+      color: var(--muted);
+      text-align: center;
+    }
     /* ── 규격 선택 칩 ───────────────────────────────────────────
        같은 품목이라도 10kg 상자·5kg 상자처럼 규격마다 경락가가 달라, 한 규격만
        골라 볼 수 있게 합니다. 연세가 많은 분이 폰에서도 누르기 쉽도록 칩을
@@ -339,7 +440,7 @@
       margin-bottom: 6px;
     }
     .stat-val {
-      font-size: 32px;
+      font-size: 42px;
       font-weight: 800;
       line-height: 1.15;
       letter-spacing: -0.01em;
@@ -370,7 +471,7 @@
       width: 100%;
       table-layout: fixed;
       border-collapse: collapse;
-      font-size: 15px;
+      font-size: 16px;
     }
     th, td {
       padding: 11px 8px;
@@ -473,7 +574,7 @@
     }
     .toolbar-title strong { font-size: 18px; }
     .price {
-      font-size: 16px;
+      font-size: 19px;
       font-weight: 800;
       color: var(--primary);
     }
@@ -649,7 +750,7 @@
       .stat-card { padding: 13px 12px 14px; }
       /* 요약 결과 숫자는 폰에서 가장 크게 — 눈이 침침해도 한눈에 읽히도록 */
       .stat-label { font-size: 15px; }
-      .stat-val { font-size: 34px; }
+      .stat-val { font-size: 40px; }
       .stat-note { font-size: 14px; }
       /* 손가락으로 누르기 편하도록 × 버튼을 조금 크게 */
       .field .clear-btn { width: 34px; height: 34px; right: 5px; font-size: 18px; }
@@ -662,9 +763,9 @@
       .recent-chip { min-height: 44px; padding: 10px 14px; }
       /* 표: 칸 좌우 여백은 줄이고 위아래는 넉넉히 — 커진 글씨가 들어가고 행을 누르기도 쉽게 */
       th, td { padding: 9px 3px; }
-      table { font-size: 15px; }
+      table { font-size: 16px; }
       th { font-size: 13px; }
-      td.price, .price-cell .price-val { font-size: 16px; }
+      td.price, .price-cell .price-val { font-size: 19px; }
       /* 손가락으로 누르기 편하도록 머리글 터치 영역은 위아래로 넓힘 */
       th.sortable { padding-top: 13px; padding-bottom: 13px; }
       th .sort-ind { width: 12px; margin-left: 2px; font-size: 10px; }
@@ -744,8 +845,11 @@
           </optgroup>
         </select>
         <div class="field">
-          <input id="originInput" class="input" type="text" placeholder="산지 필터 (예: 논산)" value="" autocomplete="off" />
+          <input id="originInput" class="input" type="text" placeholder="산지 필터 (예: 논산)" value="" autocomplete="off" aria-autocomplete="list" aria-controls="originSuggest" />
           <button class="clear-btn" type="button" aria-label="산지 입력 지우기" title="산지 입력 지우기">×</button>
+          <!-- 입력한 글자와 비슷한 산지를 바로 아래에 보여 줍니다.
+               지금 조회한 자료의 산지(건수 많은 순) + 전국 시·군·구 사전. -->
+          <div class="suggest" id="originSuggest" role="listbox" aria-label="산지 추천" hidden></div>
         </div>
       </div>
       <!-- 최근 검색한 품목: 검색해서 실제로 조회한 품목 이름만 최신순으로 최대 5개
@@ -754,6 +858,12 @@
       <div class="recent-bar hide" id="recentBar">
         <span class="recent-label" aria-hidden="true">최근 검색</span>
         <div class="chips recent-chips" id="recentChips" role="group" aria-label="최근 검색한 품목"></div>
+      </div>
+      <!-- 산지를 고르면 그 산지의 물량이 거래된 도매시장이 칩으로 나옵니다.
+           ‘전체’는 그 산지의 모든 시장, 나머지는 시장별 거래 건수(많은 순)입니다. -->
+      <div class="origin-market-bar hide" id="originMarketBar" aria-label="산지별 시장 선택">
+        <div class="om-head"><span class="om-origin" id="omOriginLabel"></span> 거래 시장 <span class="om-hint">· 누르면 그 시장만</span></div>
+        <div class="chips" id="originMarketChips" role="group" aria-label="산지별 거래 시장"></div>
       </div>
     </section>
 
@@ -856,6 +966,12 @@
     let lastTotal = 0;
     let lastItem = "";        // 화면에 나온 결과의 품목명(규격 칩을 눌러 다시 그릴 때 씁니다)
     let selectedStd = null;   // 규격 칩 선택(null이면 '전체')
+
+    // 산지를 넣으면 그 산지의 '모든 시장' 자료를 한 번 받아 두고, 시장 선택(칩·드롭다운)은
+    // 이 자료 안에서 바로 거릅니다(서버에 다시 묻지 않음). 그 자료가 어느 조건의 것인지도 기억합니다.
+    let originAllRows = null;
+    let originSig = "";
+    let originLoadTimer = 0; // 산지 입력을 다 치고 잠시 뒤 한 번만 조회하기 위한 타이머
 
     // 검색어(품목명·산지)가 모두 비어 있는 대기 화면인지.
     // 대기 화면에서는 표 아래에 "내역 없음"이 아니라 입력 안내를 보여 줍니다.
@@ -1025,6 +1141,186 @@
       return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
     }
 
+    // ── 산지 이름 정규화 ──────────────────────────────────────
+    // 원천의 산지 표기는 "충청남도 논산시", "충남 논산", "논산시", "경남 의령군 의령읍"처럼
+    // 제각각입니다. 도 이름(약칭 포함)과 시·군·구 접미사를 떼어 낸 '시·군·구 이름'으로
+    // 비교해야 어느 표기로 들어와도 같은 산지로 잡힙니다.
+    // 2026-12-04 실제 응답에는 "전남광주통합특별시 광산구"처럼 통합 명칭도 섞여 왔습니다.
+    const PROVINCE_ALIASES = [
+      ["전남광주통합특별시", "전남광주"],
+      ["서울특별시", "서울"], ["부산광역시", "부산"], ["대구광역시", "대구"], ["인천광역시", "인천"],
+      ["광주광역시", "광주"], ["대전광역시", "대전"], ["울산광역시", "울산"], ["세종특별자치시", "세종"],
+      ["강원특별자치도", "강원"], ["강원도", "강원"],
+      ["전북특별자치도", "전북"], ["전라북도", "전북"],
+      ["충청북도", "충북"], ["충청남도", "충남"],
+      ["전라남도", "전남"], ["경기도", "경기"],
+      ["경상북도", "경북"], ["경상남도", "경남"],
+      ["제주특별자치도", "제주"],
+    ];
+
+    // 산지 이름 → { province: 도 약칭, prefix: 원래 적힌 도 이름, base: 시·군·구 이름,
+    //            suffix: 시·군·구, raw: 도 이름을 뺀 나머지(마을 이름까지 찾을 때) }
+    function parseOriginName(raw) {
+      let s = String(raw == null ? "" : raw).replace(/[()\[\]{}]/g, " ").replace(/\s+/g, " ").trim();
+      const out = { province: "", prefix: "", base: "", suffix: "", raw: "" };
+      if (!s) return out;
+      let hit = false;
+      for (const [full, short] of PROVINCE_ALIASES) {
+        if (s.startsWith(full)) { out.province = short; out.prefix = full; s = s.slice(full.length).trim(); hit = true; break; }
+      }
+      if (!hit) {
+        const first = s.split(" ")[0];
+        for (const [full, short] of PROVINCE_ALIASES) {
+          if (first === short || first === full) { out.province = short; out.prefix = first; s = s.slice(first.length).trim(); hit = true; break; }
+        }
+      }
+      out.raw = s.replace(/\s+/g, "");
+      const token = s.split(" ")[0] || "";
+      // "논산시"·"부여군"·"사상구"처럼 끝에 붙은 시·군·구를 떼어 이름만 남깁니다.
+      const m = token.match(/^(.+?)(시|군|구)$/);
+      out.base = m ? m[1] : token;
+      out.suffix = m ? m[2] : "";
+      return out;
+    }
+
+    // '전남광주통합특별시'는 지금의 광주·전남 어느 쪽 표기와도 같은 곳으로 봅니다.
+    function sameProvince(a, b) {
+      if (!a || !b) return true;
+      if (a === b) return true;
+      const merged = (x) => x === "전남광주";
+      return (merged(a) && (b === "광주" || b === "전남")) || (merged(b) && (a === "광주" || a === "전남"));
+    }
+
+    // 산지 이름이 입력한 산지와 같은 곳인지. "충청남도 논산시"를 골라도 "충남 논산"·"논산시" 행이
+    // 빠지지 않게, 도 이름과 시·군·구 접미사를 떼고 비교합니다.
+    function originMatches(sanname, query) {
+      const q = parseOriginName(query);
+      const r = parseOriginName(sanname);
+      if (!sameProvince(q.province, r.province)) return false;
+      // 시·군·구 이름으로 먼저 맞춥니다("충청남도 논산시" ↔ "충남 논산" ↔ "논산시").
+      if (q.base && r.base && (r.base === q.base || r.base.includes(q.base) || q.base.includes(r.base))) return true;
+      // "부여읍 상금리"처럼 마을 이름까지 넣은 경우에는 산지 이름 나머지에서 찾습니다.
+      if (q.raw && q.raw.length >= 2 && r.raw && (r.raw.includes(q.raw) || q.raw.includes(r.raw))) return true;
+      // 도·광역시 이름만 입력한 경우에는 그 도의 산지를 모두 맞춥니다.
+      return !q.base && !!q.province;
+    }
+
+    // 원천에 보낼 산지 검색어. 표기가 섞여 있으므로 시·군·구 이름만 남겨 보내고,
+    // 도 이름만 입력했으면 원천에서는 거르지 않고 받아 온 뒤 화면에서 거릅니다.
+    function originQueryOf(raw) {
+      const p = parseOriginName(raw);
+      return p.base || "";
+    }
+
+    // ── 전국 시·군·구 산지 사전 ────────────────────────────────
+    // 아직 품목을 조회하기 전에도 산지 자동완성이 동작하도록, 광역시·도와 주요 시·군을
+    // 원천 표기와 같은 "도 + 시·군" 형태로 둡니다(2026-12 기준 159곳).
+    const ORIGIN_DICTIONARY = [
+      "서울특별시", "부산광역시", "대구광역시", "인천광역시", "광주광역시", "대전광역시", "울산광역시", "세종특별자치시", "전남광주통합특별시",
+      "경기도 수원시", "경기도 성남시", "경기도 고양시", "경기도 용인시", "경기도 부천시", "경기도 안산시", "경기도 안양시", "경기도 남양주시",
+      "경기도 화성시", "경기도 평택시", "경기도 의정부시", "경기도 시흥시", "경기도 파주시", "경기도 광명시", "경기도 김포시", "경기도 군포시",
+      "경기도 오산시", "경기도 이천시", "경기도 양주시", "경기도 안성시", "경기도 구리시", "경기도 포천시", "경기도 여주시", "경기도 동두천시",
+      "경기도 과천시", "경기도 하남시", "경기도 연천군", "경기도 가평군", "경기도 양평군",
+      "강원특별자치도 춘천시", "강원특별자치도 원주시", "강원특별자치도 강릉시", "강원특별자치도 동해시", "강원특별자치도 태백시",
+      "강원특별자치도 속초시", "강원특별자치도 삼척시", "강원특별자치도 홍천군", "강원특별자치도 횡성군", "강원특별자치도 영월군",
+      "강원특별자치도 평창군", "강원특별자치도 정선군", "강원특별자치도 철원군", "강원특별자치도 화천군", "강원특별자치도 양구군",
+      "강원특별자치도 인제군", "강원특별자치도 고성군", "강원특별자치도 양양군",
+      "충청북도 청주시", "충청북도 충주시", "충청북도 제천시", "충청북도 보은군", "충청북도 옥천군", "충청북도 영동군",
+      "충청북도 증평군", "충청북도 진천군", "충청북도 괴산군", "충청북도 음성군", "충청북도 단양군",
+      "충청남도 천안시", "충청남도 공주시", "충청남도 보령시", "충청남도 아산시", "충청남도 서산시", "충청남도 논산시",
+      "충청남도 계룡시", "충청남도 당진시", "충청남도 금산군", "충청남도 부여군", "충청남도 서천군", "충청남도 청양군",
+      "충청남도 홍성군", "충청남도 예산군", "충청남도 태안군",
+      "전북특별자치도 전주시", "전북특별자치도 군산시", "전북특별자치도 익산시", "전북특별자치도 정읍시", "전북특별자치도 남원시",
+      "전북특별자치도 김제시", "전북특별자치도 완주군", "전북특별자치도 진안군", "전북특별자치도 무주군", "전북특별자치도 장수군",
+      "전북특별자치도 임실군", "전북특별자치도 순창군", "전북특별자치도 고창군", "전북특별자치도 부안군",
+      "전라남도 목포시", "전라남도 여수시", "전라남도 순천시", "전라남도 나주시", "전라남도 광양시", "전라남도 담양군",
+      "전라남도 곡성군", "전라남도 구례군", "전라남도 고흥군", "전라남도 보성군", "전라남도 화순군", "전라남도 장흥군",
+      "전라남도 강진군", "전라남도 해남군", "전라남도 영암군", "전라남도 무안군", "전라남도 함평군", "전라남도 영광군",
+      "전라남도 장성군", "전라남도 완도군", "전라남도 진도군", "전라남도 신안군",
+      "경상북도 포항시", "경상북도 경주시", "경상북도 김천시", "경상북도 안동시", "경상북도 구미시", "경상북도 영주시",
+      "경상북도 영천시", "경상북도 상주시", "경상북도 문경시", "경상북도 경산시", "경상북도 의성군", "경상북도 청송군",
+      "경상북도 영양군", "경상북도 영덕군", "경상북도 청도군", "경상북도 고령군", "경상북도 성주군", "경상북도 칠곡군",
+      "경상북도 예천군", "경상북도 봉화군", "경상북도 울진군", "경상북도 울릉군",
+      "경상남도 창원시", "경상남도 진주시", "경상남도 통영시", "경상남도 사천시", "경상남도 김해시", "경상남도 밀양시",
+      "경상남도 거제시", "경상남도 양산시", "경상남도 의령군", "경상남도 함안군", "경상남도 창녕군", "경상남도 고성군",
+      "경상남도 남해군", "경상남도 하동군", "경상남도 산청군", "경상남도 함양군", "경상남도 거창군", "경상남도 합천군",
+      "제주특별자치도 제주시", "제주특별자치도 서귀포시",
+    ];
+
+    // ── 산지 자동완성 후보 ────────────────────────────────────
+    // ① 그날 그 품목을 '모든 시장'에서 조회한 자료에 실제로 있는 산지를 건수 많은 순으로,
+    // ② 이어서 전국 시·군·구 사전에서 찾은 것을 중복 없이 보여 줍니다.
+    // 자료에서 온 산지는 "충청남도 논산시 112건"처럼 그 산지의 거래 건수를 함께 적습니다.
+    let originCatalog = { sig: "", list: [] };
+
+    function catalogSigOf(cond) {
+      return `${cond.date}|${cond.item}`;
+    }
+
+    // 자료의 산지 이름을 시·군·구 단위로 묶어 건수를 셉니다("경남 의령군 의령읍" 같은
+    // 마을 단위 표기도 '의령' 하나로 모입니다).
+    function buildOriginCatalog(rows) {
+      const map = new Map();
+      rows.forEach((r) => {
+        const p = parseOriginName(r.sanname);
+        if (!p.base) return;
+        const key = `${p.province}|${p.base}`;
+        let it = map.get(key);
+        if (!it) {
+          it = { key, province: p.province, base: p.base, count: 0, labels: new Map() };
+          map.set(key, it);
+        }
+        it.count += 1;
+        const label = `${p.prefix ? `${p.prefix} ` : ""}${p.base}${p.suffix}`;
+        it.labels.set(label, (it.labels.get(label) || 0) + 1);
+      });
+      const list = [];
+      map.forEach((it) => {
+        let best = "";
+        let bestN = -1;
+        it.labels.forEach((n, label) => {
+          if (n > bestN || (n === bestN && label.length < best.length)) { best = label; bestN = n; }
+        });
+        list.push({ key: it.key, label: best, province: it.province, base: it.base, count: it.count, kind: "data" });
+      });
+      return list.sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, "ko"));
+    }
+
+    const SUGGEST_MAX_DATA = 8;
+    const SUGGEST_MAX_DICT = 6;
+
+    function originSuggestions(inputValue) {
+      const q = parseOriginName(inputValue);
+      const hasQuery = !!(q.base || q.province);
+      const out = [];
+      const seen = new Set();
+      const cond = condOfInputs();
+      const cat = originCatalog.sig && originCatalog.sig === catalogSigOf(cond) ? originCatalog.list : [];
+      let dataN = 0;
+      cat.forEach((it) => {
+        if (dataN >= SUGGEST_MAX_DATA) return;
+        if (hasQuery && !originMatches(it.label, inputValue)) return;
+        if (seen.has(it.key)) return;
+        seen.add(it.key);
+        out.push(it);
+        dataN += 1;
+      });
+      // 입력하기 전에는 지금 자료의 산지만 보여 줍니다(사전 159곳을 다 펼치면 고르기 어렵습니다).
+      if (!hasQuery) return out;
+      let dictN = 0;
+      ORIGIN_DICTIONARY.forEach((name) => {
+        if (dictN >= SUGGEST_MAX_DICT) return;
+        if (!originMatches(name, inputValue)) return;
+        const p = parseOriginName(name);
+        const key = `${p.province}|${p.base}`;
+        if (seen.has(key)) return;
+        seen.add(key);
+        out.push({ key, label: name, province: p.province, base: p.base, count: 0, kind: "dict" });
+        dictN += 1;
+      });
+      return out;
+    }
+
     function setBadge(text, kind) {
       modeBadge.textContent = text;
       modeBadge.classList.toggle("demo", kind === "demo");
@@ -1144,6 +1440,7 @@
       noteEl.classList.remove("show");
       paintedRowKeys = [];
       paintSpecBar(); // 보여 줄 내역이 없으니 규격 칩도 감춥니다
+      paintOriginMarketBar();
     }
 
     function showToast(text, ms) {
@@ -1283,20 +1580,21 @@
     // 1) 각 열 머리글 오른쪽 경계의 손잡이를 마우스나 손가락으로 끌면 그 열만 늘고 줄어듭니다.
     // 2) 같은 경계를 두 번 누르면(더블클릭·더블탭) 그 열의 머리글·내용을 재어 딱 맞춘 폭으로 바꿉니다.
     // 3) 바꾼 폭은 브라우저(localStorage)에 저장돼 새로고침·정렬·검색·필터 후에도 그대로 유지됩니다.
-    // 저장 키의 v1 → v2 → v3: 예전에 폰에서 끌어 저장해 둔 좁은/넓은 너비가 남아 있으면
-    // 새 기본 너비가 가려지므로 키를 올렸습니다. v3로 새로 시작하면 아래 기본 너비가
-    // 바로 적용되고, 그 뒤에 사용자가 조절한 값은 v3에 저장되어 그대로 유지됩니다.
-    // (v3: 2026-12-03 어르신용 큰 글씨 조정에 맞춘 새 기본 너비)
-    const COL_WIDTH_KEY = "auction.priceTable.colWidths.v3";
+    // 저장 키의 v1 → v2 → v3 → v4: 예전에 폰에서 끌어 저장해 둔 좁은/넓은 너비가 남아 있으면
+    // 새 기본 너비가 가려지므로 키를 올렸습니다. v4로 새로 시작하면 아래 기본 너비가
+    // 바로 적용되고, 그 뒤에 사용자가 조절한 값은 v4에 저장되어 그대로 유지됩니다.
+    // (v3: 2026-12-03 어르신용 큰 글씨 조정 / v4: 2026-12-04 결과값을 한 단계 더 키우며 열 폭 확보)
+    const COL_WIDTH_KEY = "auction.priceTable.colWidths.v4";
     const COL_MIN_WIDTH = 48;
     const COL_MAX_WIDTH = 600;
     // 열 기본 너비(px).
     //  · 넓은 화면(641px 이상): 글씨를 키운 만큼 열도 넓혀 내용이 잘리지 않게.
-    //  · 폰 화면(640px 이하): 품목·규격·물량·경락가 네 열의 합을 302px로 잡아,
+    //  · 폰 화면(640px 이하): 품목·규격·물량·경락가 네 열의 합을 324px로 잡아,
     //    360px 폰에서 표가 들어가는 폭(약 330px) 안에 여유 있게 들어가게 합니다.
-    //    (`쥬키니호박 / 10kg 상자 / 120 / 28,500원`이 15~16px 글씨로 잘리지 않는 최소 폭 기준)
-    const WIDE_COL_WIDTHS = { item: 90, std: 98, qty: 64, cost: 90, market: 78, origin: 152, corp: 130, time: 92 };
-    const NARROW_COL_WIDTHS = { item: 82, std: 84, qty: 56, cost: 80, market: 84, origin: 132, corp: 112, time: 78 };
+    //    (`쥬키니호박 / 10kg 상자 / 100 / 143,000원`이 16~19px 글씨로 잘리지 않고
+    //     머리글 `물량`도 말줄임 없이 들어가는 최소 폭 기준)
+    const WIDE_COL_WIDTHS = { item: 100, std: 104, qty: 64, cost: 106, market: 88, origin: 160, corp: 136, time: 96 };
+    const NARROW_COL_WIDTHS = { item: 84, std: 88, qty: 56, cost: 96, market: 72, origin: 132, corp: 112, time: 78 };
     const narrowScreen = window.matchMedia("(max-width: 640px)");
     function defaultColWidths() {
       return narrowScreen.matches ? NARROW_COL_WIDTHS : WIDE_COL_WIDTHS;
@@ -1687,6 +1985,8 @@
     //   · 정상 응답인데 0건 → "조건에 맞는 경락 내역이 없습니다"
     //   · 첫 화면(그린 값이 아직 없음)에서 실패 → 같은 조건의 저장본이 있으면 그것을, 없으면 샘플을
     async function loadPrices() {
+      // 산지 입력으로 예약해 둔 조회가 있으면 지금 이 조회로 합칩니다(같은 일을 두 번 하지 않도록).
+      if (originLoadTimer) { clearTimeout(originLoadTimer); originLoadTimer = 0; }
       const cond = condOfInputs();
 
       // 지금 검색조건을 저장해 둡니다(앱을 다시 열었을 때 되살리기 위한 것).
@@ -1727,8 +2027,18 @@
       let serverDown = false; // 서버가 '모든 조회 경로 실패'를 알려 온 경우
       let fbInfo = null; // 요청한 날짜 대신 직전 경락일 자료를 받은 경우 그 기준
 
+      // 산지를 넣었으면 그 산지의 '모든 시장' 자료를 한 번에 받습니다. 시장 선택은 받은 자료에서
+      // 화면으로 거르므로(ingestRows) 시장 칩을 눌러도 다시 묻지 않고 바로 바뀝니다.
+      // 원천의 산지 표기가 제각각이라 검색어는 시·군·구 이름만 남겨 보냅니다(originQueryOf).
+      const reqCond = {
+        date: cond.date,
+        item: cond.item,
+        market: cond.origin ? "" : cond.market,
+        origin: originQueryOf(cond.origin),
+      };
+
       try {
-        const params = new URLSearchParams(cond);
+        const params = new URLSearchParams(reqCond);
         const res = await fetch(
           `/api/auction?${params.toString()}`,
           controller ? { signal: controller.signal } : undefined
@@ -1756,6 +2066,13 @@
       if (seq !== requestSeq) return;
       if (controller && activeController === controller) activeController = null;
 
+      // 받은 행을 지금 조건의 산지·시장에 맞춥니다(표기가 섞여 와도 같은 산지로 묶이게).
+      if (rows) {
+        rows = ingestRows(rows, cond, reqCond.market);
+        // 화면에서 시장을 거른 경우에는 건수도 그 시장 기준으로 다시 셉니다.
+        if (cond.origin && cond.market) total = rows.length;
+      }
+
       // ── 실패(모든 조회 경로 실패 · 통신 실패) ─────────────────
       if (serverDown || rows === null) {
         if (hasShownResult) {
@@ -1763,6 +2080,7 @@
           setBadge("연결 지연", "stale");
           showStaleNotice(MSG_FAILED);
           showRetry();
+          paintOriginMarketBar(); // 산지를 바꿔 실패했으면 전 산지의 칩은 감춥니다
           return;
         }
 
@@ -1778,6 +2096,11 @@
           showRetry();
           shownFallback = cached.fb || null;
           showFallbackNotice(shownFallback);
+          // 저장본이 그 산지의 '전체 시장' 자료라면 시장 칩도 그 값으로 띄웁니다.
+          if (cond.origin && !cond.market) {
+            originAllRows = cached.rows;
+            originSig = originSigOf(cond);
+          }
           render(cached.rows, cached.cond.item);
           return;
         }
@@ -1803,6 +2126,10 @@
         clearStaleNotice();
         shownFallback = null;
         showFallbackNotice(null);
+        if (cond.origin && !cond.market) {
+          originAllRows = sample;
+          originSig = originSigOf(cond);
+        }
         render(sample, cond.item);
         return;
       }
@@ -1866,6 +2193,7 @@
 
       paintRows(); // lastRows가 비어 있으므로 입력 안내 한 줄만 그려집니다
       paintSpecBar(); // 대기 화면에는 규격 칩을 띄우지 않습니다
+      paintOriginMarketBar(); // 산지도 비었으니 시장 칩 줄을 감춥니다
       shownFallback = null;
       showFallbackNotice(null);
     }
@@ -1875,7 +2203,7 @@
       return SAMPLE_DATA.filter((r) => {
         const okItem = !cond.item || r.smallname.includes(cond.item);
         const okMarket = !cond.market || r.whsalcd === cond.market;
-        const okOrigin = !cond.origin || r.sanname.includes(cond.origin);
+        const okOrigin = !cond.origin || originMatches(r.sanname, cond.origin);
         return okItem && okMarket && okOrigin;
       });
     }
@@ -1979,6 +2307,188 @@
       groups.forEach((g) => addChip(g.key, g.key));
     }
 
+    // ── 산지별 시장 선택 ──────────────────────────────────────
+    // 산지를 고르면 그 산지의 물량이 거래된 도매시장을 칩으로 보여 줍니다(건수 많은 순).
+    // 시장 칩을 누르면 marketSelect와 동기화되고, 이미 받아 둔 '전체 시장' 자료에서 그 시장만
+    // 골라 바로 그립니다(서버에 다시 묻지 않음). '전체' 칩은 다시 모든 시장을 보여 줍니다.
+    function originSigOf(cond) {
+      return `${cond.date}|${cond.item}|${cond.origin}`;
+    }
+
+    // 지금 화면 조건에 맞는 '그 산지의 전체 시장' 자료(없으면 null)
+    function originRowsFor(cond) {
+      if (!originAllRows) return null;
+      return originSig === originSigOf(cond) ? originAllRows : null;
+    }
+
+    function marketNameOf(code) {
+      if (!code) return "";
+      const opt = Array.prototype.find.call(marketSelect.options, (o) => o.value === code);
+      return opt ? opt.textContent.trim() : "";
+    }
+
+    // 시장 코드로 거릅니다. 코드가 없거나 다른 값으로 내려온 자료는 시장 이름으로 한 번 더 봅니다.
+    function marketMatches(r, code) {
+      if (!code) return true;
+      if (String(r.whsalcd || "") === code) return true;
+      const name = marketNameOf(code);
+      return !!name && String(r.whsalname || "").trim() === name;
+    }
+
+    function paintOriginMarketBar() {
+      const bar = document.getElementById("originMarketBar");
+      const box = document.getElementById("originMarketChips");
+      const head = document.getElementById("omOriginLabel");
+      if (!bar || !box) return;
+      const cond = condOfInputs();
+      const all = cond.origin ? originRowsFor(cond) : null;
+      if (!cond.origin || !all) {
+        box.textContent = "";
+        if (head) head.textContent = "";
+        bar.classList.add("hide");
+        return;
+      }
+      bar.classList.remove("hide");
+      if (head) head.textContent = cond.origin;
+      box.textContent = "";
+      if (!all.length) {
+        const p = document.createElement("span");
+        p.className = "om-empty";
+        p.textContent = "해당 산지 거래 시장 없음 — 이 날짜·품목에는 그 산지의 거래가 없습니다.";
+        box.appendChild(p);
+        return;
+      }
+      const counts = new Map();
+      all.forEach((r) => {
+        const code = String(r.whsalcd || "");
+        const name = String(r.whsalname || "").trim();
+        const key = code || name;
+        if (!key) return;
+        if (!counts.has(key)) counts.set(key, { code, name, count: 0 });
+        counts.get(key).count += 1;
+      });
+      const list = Array.from(counts.values()).sort(
+        (a, b) => b.count - a.count || a.name.localeCompare(b.name, "ko")
+      );
+      const addChip = (label, code) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "chip om-chip" + ((cond.market || "") === code ? " active" : "");
+        b.textContent = label;
+        b.dataset.market = code;
+        b.setAttribute("aria-pressed", (cond.market || "") === code ? "true" : "false");
+        b.title = code ? `${label} 시장만 보기` : "이 산지의 모든 시장 보기";
+        box.appendChild(b);
+      };
+      addChip(`전체 (${fmt(all.length)})`, "");
+      list.forEach((m) => addChip(`${m.name || m.code} (${fmt(m.count)})`, m.code));
+    }
+
+    // 산지 자료가 이미 메모리에 있으면 서버에 다시 묻지 않고 화면만 다시 그립니다.
+    // (시장 칩·시장 드롭다운을 눌렀을 때 바로 바뀌도록)
+    function repaintOriginView() {
+      const cond = condOfInputs();
+      if (!cond.origin) return false;
+      const all = originRowsFor(cond);
+      if (!all) return false;
+      const rows = cond.market ? all.filter((r) => marketMatches(r, cond.market)) : all.slice();
+      isIdle = false;
+      lastRows = rows;
+      lastTotal = rows.length;
+      shownCond = Object.assign({}, shownCond || cond, cond);
+      render(rows, cond.item || lastItem);
+      return true;
+    }
+
+    // ── 산지 자동완성 드롭다운 ────────────────────────────────
+    const originSuggestEl = document.getElementById("originSuggest");
+    let suggestItems = [];
+    let suggestActive = -1;
+
+    function closeOriginSuggest() {
+      if (!originSuggestEl) return;
+      originSuggestEl.hidden = true;
+      originSuggestEl.textContent = "";
+      suggestItems = [];
+      suggestActive = -1;
+      originInput.setAttribute("aria-expanded", "false");
+    }
+
+    function paintOriginSuggest() {
+      if (!originSuggestEl) return;
+      const typed = originInput.value.trim();
+      const items = originSuggestions(originInput.value);
+      originSuggestEl.textContent = "";
+      if (!items.length) {
+        if (!typed) { closeOriginSuggest(); return; }
+        const p = document.createElement("div");
+        p.className = "suggest-empty";
+        p.textContent = "일치하는 산지가 없습니다. 그대로 입력해 조회할 수 있습니다.";
+        originSuggestEl.appendChild(p);
+        suggestItems = [];
+        suggestActive = -1;
+        originSuggestEl.hidden = false;
+        originInput.setAttribute("aria-expanded", "true");
+        return;
+      }
+      if (suggestActive >= items.length) suggestActive = -1;
+      let dictHeadAdded = false;
+      items.forEach((it, i) => {
+        if (it.kind === "dict" && !dictHeadAdded) {
+          dictHeadAdded = true;
+          const h = document.createElement("div");
+          h.className = "suggest-head";
+          h.textContent = "전국 시·군·구";
+          originSuggestEl.appendChild(h);
+        }
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "suggest-item" + (i === suggestActive ? " active" : "");
+        b.dataset.index = String(i);
+        b.setAttribute("role", "option");
+        b.setAttribute("aria-selected", i === suggestActive ? "true" : "false");
+        const name = document.createElement("span");
+        name.className = "si-name";
+        name.textContent = it.label;
+        b.appendChild(name);
+        if (it.count) {
+          const c = document.createElement("span");
+          c.className = "si-count";
+          c.textContent = `${fmt(it.count)}건`;
+          b.appendChild(c);
+        }
+        originSuggestEl.appendChild(b);
+      });
+      suggestItems = items;
+      originSuggestEl.hidden = false;
+      originInput.setAttribute("aria-expanded", "true");
+    }
+
+    // 후보를 고르면 그 산지로 조회합니다. 시장은 '전체'로 풀어 그 산지의 모든 거래 시장을 칩으로 띄웁니다.
+    function chooseOrigin(name) {
+      originInput.value = name;
+      syncOriginClear();
+      marketSelect.value = "";
+      closeOriginSuggest();
+      loadPrices();
+    }
+
+    // 응답 행에 산지·시장 필터를 맞춥니다. 원천에서 산지로 이미 걸러 왔어도, 표기가 섞여
+    // 들어오는 터라 시·군·구 이름으로 한 번 더 맞춰 같은 산지로 묶습니다.
+    function ingestRows(rows, cond, requestedMarket) {
+      // 시장을 가리지 않은 품목 조회 자료는 산지 자동완성의 건수 기준으로 남겨 둡니다.
+      if (!cond.origin && !requestedMarket && rows.length) {
+        originCatalog = { sig: catalogSigOf(cond), list: buildOriginCatalog(rows) };
+      }
+      const originRows = cond.origin ? rows.filter((r) => originMatches(r.sanname, cond.origin)) : rows;
+      if (cond.origin && !requestedMarket) {
+        originAllRows = originRows;
+        originSig = originSigOf(cond);
+      }
+      if (!cond.origin || !cond.market) return originRows.slice();
+      return originRows.filter((r) => marketMatches(r, cond.market));
+    }
+
     // 요약 카드·표 제목·이상치 안내를 지금 화면(선택한 규격) 기준으로 다시 그립니다.
     function paintSummary(item) {
       const allRows = lastRows;
@@ -2059,20 +2569,89 @@
       paintSpecBar();
       paintSummary(lastItem);
       paintRows();
+      paintOriginMarketBar();
     }
 
     document.getElementById("searchBtn").addEventListener("click", loadPrices);
     document.getElementById("retryBtn").addEventListener("click", loadPrices);
     itemInput.addEventListener("keydown", (e) => { if (e.key === "Enter") loadPrices(); });
-    marketSelect.addEventListener("change", loadPrices);
+    // 산지를 고른 상태에서는 시장 선택이 '그 산지 자료 안에서 거르기'라 다시 묻지 않고 바로 그립니다.
+    marketSelect.addEventListener("change", () => {
+      if (repaintOriginView()) { saveLastCond(condOfInputs()); return; }
+      loadPrices();
+    });
     dateInput.addEventListener("change", loadPrices);
-    originInput.addEventListener("input", loadPrices);
 
     const syncItemClear = setupClearButton(itemInput, () => {
       syncRecentActive();
       loadPrices();
     });
-    const syncOriginClear = setupClearButton(originInput, loadPrices);
+    const syncOriginClear = setupClearButton(originInput, () => {
+      closeOriginSuggest();
+      paintOriginMarketBar();
+      loadPrices();
+    });
+
+    // ── 산지 자동완성 이벤트 ────────────────────────────────────
+    // 글자를 칠 때마다 후보를 바로 갱신하고, 조회는 잠깐(320ms) 쉬었다가 한 번만 보냅니다.
+    // (한 글자마다 서버를 부르지 않게. Enter로 고르면 바로 조회합니다.)
+    if (originSuggestEl) {
+      originInput.addEventListener("input", () => {
+        paintOriginSuggest();
+        if (originLoadTimer) clearTimeout(originLoadTimer);
+        originLoadTimer = setTimeout(() => {
+          originLoadTimer = 0;
+          loadPrices();
+        }, 320);
+      });
+      originInput.addEventListener("focus", paintOriginSuggest);
+      originInput.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+          closeOriginSuggest();
+          return;
+        }
+        if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+          if (!suggestItems.length) return;
+          e.preventDefault();
+          const n = suggestItems.length;
+          suggestActive = e.key === "ArrowDown" ? (suggestActive + 1) % n : (suggestActive - 1 + n) % n;
+          paintOriginSuggest();
+          const el = originSuggestEl.querySelector(".suggest-item.active");
+          if (el && el.scrollIntoView) el.scrollIntoView({ block: "nearest" });
+          return;
+        }
+        if (e.key === "Enter") {
+          if (suggestItems.length && suggestActive >= 0) {
+            e.preventDefault();
+            chooseOrigin(suggestItems[suggestActive].label);
+          } else {
+            closeOriginSuggest();
+          }
+        }
+      });
+      // 입력창에서 손을 떼지 않고 골라도 커서·키보드가 그대로 남게 합니다.
+      originSuggestEl.addEventListener("mousedown", (e) => e.preventDefault());
+      originSuggestEl.addEventListener("click", (e) => {
+        const btn = e.target.closest(".suggest-item");
+        if (!btn) return;
+        const it = suggestItems[Number(btn.dataset.index)];
+        if (it) chooseOrigin(it.label);
+      });
+      document.addEventListener("click", (e) => {
+        if (originSuggestEl.hidden) return;
+        if (e.target.closest("#originSuggest") || e.target === originInput) return;
+        closeOriginSuggest();
+      });
+    }
+
+    // 산지별 시장 칩 — 누르면 marketSelect와 맞춘 뒤, 받아 둔 자료에서 그 시장만 바로 보여 줍니다.
+    document.getElementById("originMarketChips").addEventListener("click", (e) => {
+      const btn = e.target.closest(".om-chip");
+      if (!btn) return;
+      marketSelect.value = btn.dataset.market || "";
+      saveLastCond(condOfInputs());
+      if (!repaintOriginView()) loadPrices();
+    });
 
     // 검색창에 입력된 품목명과 최근 검색 칩을 맞춰 둡니다 — 같은 품목이면 칩이 켜지고,
     // 다른 말을 쓰거나 비우면 칩 선택도 함께 풀립니다.
