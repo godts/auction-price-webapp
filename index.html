@@ -330,6 +330,7 @@
       border-radius: 12px;
       box-shadow: 0 10px 26px rgba(18, 60, 38, 0.18), 0 2px 6px rgba(18, 60, 38, 0.08);
       padding: 5px;
+      max-height: 360px; /* svh를 모르는 예전 브라우저용 */
       max-height: min(56svh, 360px);
       overflow-y: auto;
       -webkit-overflow-scrolling: touch;
@@ -845,7 +846,7 @@
           </optgroup>
         </select>
         <div class="field">
-          <input id="originInput" class="input" type="text" placeholder="산지 필터 (예: 논산)" value="" autocomplete="off" aria-autocomplete="list" aria-controls="originSuggest" />
+          <input id="originInput" class="input" type="text" placeholder="산지 필터 (예: 논산)" value="" autocomplete="off" aria-autocomplete="list" aria-controls="originSuggest" aria-expanded="false" />
           <button class="clear-btn" type="button" aria-label="산지 입력 지우기" title="산지 입력 지우기">×</button>
           <!-- 입력한 글자와 비슷한 산지를 바로 아래에 보여 줍니다.
                지금 조회한 자료의 산지(건수 많은 순) + 전국 시·군·구 사전. -->
@@ -1287,7 +1288,7 @@
     }
 
     const SUGGEST_MAX_DATA = 8;
-    const SUGGEST_MAX_DICT = 6;
+    const SUGGEST_MAX_DICT = 12;
 
     function originSuggestions(inputValue) {
       const q = parseOriginName(inputValue);
