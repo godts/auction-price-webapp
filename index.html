@@ -1175,6 +1175,15 @@
           if (first === short || first === full) { out.province = short; out.prefix = first; s = s.slice(first.length).trim(); hit = true; break; }
         }
       }
+      if (!hit) {
+        // "충남논산"처럼 도 이름과 시·군 이름이 붙어 있으면 떼어 냅니다(뒤에 이름이 남을 때만).
+        for (const [full, short] of PROVINCE_ALIASES) {
+          if (short.length >= 2 && s.startsWith(short) && s.length - short.length >= 2) {
+            out.province = short; out.prefix = short; s = s.slice(short.length).trim();
+            break;
+          }
+        }
+      }
       out.raw = s.replace(/\s+/g, "");
       const token = s.split(" ")[0] || "";
       // "논산시"·"부여군"·"사상구"처럼 끝에 붙은 시·군·구를 떼어 이름만 남깁니다.
@@ -1197,13 +1206,15 @@
     function originMatches(sanname, query) {
       const q = parseOriginName(query);
       const r = parseOriginName(sanname);
-      if (!sameProvince(q.province, r.province)) return false;
+      const sameProv = sameProvince(q.province, r.province);
       // 시·군·구 이름으로 먼저 맞춥니다("충청남도 논산시" ↔ "충남 논산" ↔ "논산시").
-      if (q.base && r.base && (r.base === q.base || r.base.includes(q.base) || q.base.includes(r.base))) return true;
+      if (q.base && sameProv && r.base && (r.base === q.base || r.base.includes(q.base) || q.base.includes(r.base))) return true;
       // "부여읍 상금리"처럼 마을 이름까지 넣은 경우에는 산지 이름 나머지에서 찾습니다.
-      if (q.raw && q.raw.length >= 2 && r.raw && (r.raw.includes(q.raw) || q.raw.includes(r.raw))) return true;
+      if (q.raw && q.raw.length >= 2 && r.raw && sameProv && (r.raw.includes(q.raw) || q.raw.includes(r.raw))) return true;
       // 도·광역시 이름만 입력한 경우에는 그 도의 산지를 모두 맞춥니다.
-      return !q.base && !!q.province;
+      // ('광주'처럼 광역시 이름이 다른 도의 시 이름과 같은 경우에는 그 시도 함께 맞춥니다.)
+      if (q.base) return false;
+      return sameProv || (!!r.base && r.base === q.province);
     }
 
     // 원천에 보낼 산지 검색어. 표기가 섞여 있으므로 시·군·구 이름만 남겨 보내고,
