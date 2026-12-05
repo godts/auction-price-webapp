@@ -227,6 +227,32 @@
     .sb-count { font-size: 14px; font-weight: 800; color: #1d4ed8; white-space: nowrap; }
     .sb-count.zero { color: var(--muted); font-weight: 700; }
     .select-bar .btn[disabled] { opacity: 0.42; cursor: default; }
+    /* 복사할 때 표 구분행(머리글)을 넣을지 고르는 체크 상자 —
+       엑셀 복사에는 열 머리글 한 줄, 텍스트 복사에는 맨 위 제목 줄이 함께 들어갑니다.
+       한 번 고르면 브라우저(localStorage)에 기억해 다음에도 그대로 씁니다. */
+    .sb-check {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 11px;
+      border: 1px solid #cfe0f5;
+      border-radius: 999px;
+      background: #fff;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text);
+      cursor: pointer;
+      white-space: nowrap;
+      user-select: none;
+    }
+    .sb-check input {
+      width: 18px;
+      height: 18px;
+      margin: 0;
+      accent-color: var(--primary);
+      cursor: pointer;
+    }
+    .sb-check input:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
     .filters {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
@@ -835,6 +861,8 @@
       /* 선택한 행 복사 줄: 폰에서는 복사 버튼 두 개가 한 줄을 꽉 채우게 */
       .select-bar { padding: 8px; gap: 6px; }
       .sb-right { flex: 1 1 100%; }
+      /* 구분행 포함 체크 상자는 한 줄을 다 쓰고, 복사 버튼 둘은 다음 줄을 반씩 채웁니다 */
+      .sb-check { flex: 1 1 100%; justify-content: center; min-height: 42px; font-size: 15px; }
       .sb-right .btn { flex: 1 1 0; min-height: 42px; font-size: 15px; }
       /* 표는 패널 안쪽 여백까지 넓게 씁니다. 왼쪽 선택 칸(16px) 자리를 이 여백에서
          내어, 품목·규격·물량·경락가 네 열 너비는 그대로 두고도 네 열이 한 화면에
@@ -992,6 +1020,10 @@
           <button id="selNoneBtn" class="btn secondary small" type="button">선택 해제</button>
         </div>
         <div class="sb-right">
+          <label class="sb-check" title="엑셀 복사에는 열 머리글 한 줄, 텍스트 복사에는 맨 위 제목 줄을 함께 넣습니다">
+            <input type="checkbox" id="copyHeaderCheck" checked />
+            <span>구분행 포함</span>
+          </label>
           <button id="copyTsvBtn" class="btn small" type="button" disabled>엑셀 복사</button>
           <button id="copyTextBtn" class="btn secondary small" type="button" disabled>텍스트 복사</button>
         </div>
@@ -1086,6 +1118,61 @@
     // 사용자가 × 버튼이나 직접 지우기로 조건을 모두 비우면 빈 조건이 저장되므로,
     // 다음에 열어도 예전 검색어가 되살아나지 않습니다.
     const LAST_COND_KEY = "auctionPrice.lastCond.v1";
+
+    // ── 마지막으로 고른 규격 기억 ────────────────────────────
+    // 규격 칩으로 고른 규격(selectedStd)은 새로고침·재접속하면 화면 코드가 처음부터
+    // 다시 돌기 때문에 예전에는 '전체'로 돌아갔습니다. 품목·산지가 같은 조건이면 그 규격을
+    // 그대로 되살리고, 그 규격이 새 자료에 없으면 자연스럽게 '전체'로 돌아갑니다.
+    // 조건의 열쇠(sig)에 도매시장은 넣지 않습니다 — 산지별 시장 칩으로 시장만 바꿔도
+    // 고른 규격이 풀리지 않게 하기 위해서입니다.
+    const SELECTED_SPEC_KEY = "auctionPrice.selectedSpec.v1";
+
+    // 복사할 때 표 구분행(머리글)을 함께 넣을지 — 처음에는 예전처럼 포함(체크)이고,
+    // 한 번 고르면 브라우저에 기억해 다음에도 그대로 씁니다.
+    const COPY_HEADER_KEY = "auctionPrice.copyHeader.v1";
+
+    function condSigOf(cond) {
+      const c = cond || condOfInputs();
+      return `${c.item}|${c.origin}`;
+    }
+
+    function saveSelectedSpec(std) {
+      try {
+        if (!std) {
+          localStorage.removeItem(SELECTED_SPEC_KEY);
+          return;
+        }
+        localStorage.setItem(
+          SELECTED_SPEC_KEY,
+          JSON.stringify({ v: 1, sig: condSigOf(shownCond || condOfInputs()), std })
+        );
+      } catch (_) {}
+    }
+
+    function readSelectedSpec(sig) {
+      try {
+        const o = JSON.parse(localStorage.getItem(SELECTED_SPEC_KEY) || "null");
+        if (!o || o.v !== 1 || o.sig !== sig) return null;
+        return String(o.std || "") || null;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    // 구분행 포함 체크 상자 상태 — 저장값이 없으면 예전 동작 그대로 포함입니다.
+    function readCopyHeader() {
+      try {
+        const v = localStorage.getItem(COPY_HEADER_KEY);
+        return v == null ? true : v === "1";
+      } catch (_) {
+        return true;
+      }
+    }
+
+    function copyHeaderOn() {
+      const el = document.getElementById("copyHeaderCheck");
+      return el ? !!el.checked : true;
+    }
 
     function saveLastCond(cond) {
       try {
@@ -2740,7 +2827,11 @@
       const statsEl = document.querySelector(".stats");
       if (statsEl) statsEl.classList.remove("hide");
       lastRows = rows;
-      selectedStd = null; // 새 조회 결과에서는 규격 '전체'부터 보여 줍니다
+      // 마지막으로 고른 규격을 되살립니다 — 품목·산지가 같은 자료이고 그 규격이 아직 있으면
+      // 그 규격으로, 새 품목이거나 그 규격이 없어졌으면 '전체'로 시작합니다.
+      const savedStd = readSelectedSpec(condSigOf(shownCond || condOfInputs()));
+      const groups = specGroups(rows);
+      selectedStd = savedStd && groups.some((g) => g.key === savedStd) ? savedStd : null;
       markOutliers(rows);
       paintSpecBar();
       paintSummary(lastItem);
@@ -2864,6 +2955,7 @@
       const next = btn.dataset.std || null;
       if (next === selectedStd) return;
       selectedStd = next;
+      saveSelectedSpec(next); // 새로고침·재접속해도 이 규격으로 다시 열립니다
       paintSpecBar(); // '전체'·규격 칩 중 눌린 것에 표시를 옮깁니다
       paintSummary(lastItem);
       paintRows();
@@ -2902,8 +2994,8 @@
       return Number.isFinite(n) ? n : "";
     }
 
-    function buildTsv(rows) {
-      const lines = [TSV_HEADER.join("\t")];
+    function buildTsv(rows, withHeader) {
+      const lines = withHeader ? [TSV_HEADER.join("\t")] : [];
       rows.forEach((r) => {
         lines.push(
           [
@@ -2923,14 +3015,14 @@
       return lines.join("\n");
     }
 
-    function buildText(rows) {
+    function buildText(rows, withHeader) {
       const item = (shownCond && shownCond.item) || lastItem || (rows[0] && rows[0].smallname) || "전체";
       const title = `[${shownDateText()} ${item} 경락 내역 ${fmt(rows.length)}건]`;
       const lines = rows.map(
         (r, i) =>
           `${i + 1}. ${r.smallname} · ${r.std} · ${fmt(r.qty)}상자 · ${fmt(r.cost)}원 | ${r.whsalname} | ${r.sanname} | ${r.cmpname} | ${hhmmOf(r.sbidtime)}`
       );
-      return [title, ...lines].join("\n");
+      return (withHeader ? [title, ...lines] : lines).join("\n");
     }
 
     // 클립보드에 넣습니다. 최신 방식이 막히는 브라우저(예전 안드로이드 웹뷰 등)에서는
@@ -2964,7 +3056,11 @@
     async function copySelectedRows(kind) {
       const rows = selectedRows();
       if (!rows.length) return;
-      const ok = await writeClipboard(kind === "tsv" ? buildTsv(rows) : buildText(rows));
+      // 선택 줄의 '구분행 포함'에 따라 머리글(텍스트는 맨 위 제목 줄)을 넣거나 빼고 복사합니다.
+      const withHeader = copyHeaderOn();
+      const ok = await writeClipboard(
+        kind === "tsv" ? buildTsv(rows, withHeader) : buildText(rows, withHeader)
+      );
       if (!ok) {
         showToast("복사하지 못했어요. 다시 한 번 눌러 주세요.", 3200);
         return;
@@ -2982,6 +3078,17 @@
     });
     document.getElementById("copyTsvBtn").addEventListener("click", () => copySelectedRows("tsv"));
     document.getElementById("copyTextBtn").addEventListener("click", () => copySelectedRows("text"));
+
+    // '구분행 포함' 체크 상자 — 지난번에 고른 상태를 되살리고, 바꾸면 바로 저장합니다.
+    const copyHeaderCheckEl = document.getElementById("copyHeaderCheck");
+    if (copyHeaderCheckEl) {
+      copyHeaderCheckEl.checked = readCopyHeader();
+      copyHeaderCheckEl.addEventListener("change", () => {
+        try {
+          localStorage.setItem(COPY_HEADER_KEY, copyHeaderCheckEl.checked ? "1" : "0");
+        } catch (_) {}
+      });
+    }
     const selAllCheckEl = document.getElementById("selAllCheck");
     if (selAllCheckEl) {
       // 머리글의 체크 상자: 다 골라진 상태면 모두 풀고, 아니면 보이는 행을 모두 고릅니다.
