@@ -87,6 +87,10 @@ function cacheTtlFor(payload, requestedDate) {
   if (payload.source === "origin" || payload.source === "mafra") return CACHE_TTL_SETTLED;
   // 지난 날짜는 이미 확정된 자료라 오래 담아 둬도 됩니다.
   if (requestedDate && requestedDate < kstTodayIso()) return CACHE_TTL_SETTLED;
+  // 오늘 날짜의 '아직 경락 없음'·'직전 경락일 자료' 응답은 30초만 담습니다(2026-12-07).
+  // 아침에 원천이 한 번 비어 답한 것이 2분씩 '오늘 경락 없음'으로 굳어, 그사이 들어온
+  // 새 경락이 보이지 않던 일이 있었습니다(가격 분석의 날짜별 조회도 같은 캐시를 씁니다).
+  if (payload.isFallbackDate || !Array.isArray(payload.rows) || !payload.rows.length) return 30;
   return CACHE_TTL_REALTIME;
 }
 
@@ -627,6 +631,16 @@ async function collectDate(dateIso, ctx) {
   let mafraMarkets = null;
   let mafraCache = "NONE";
 
+  // ── 과거 날짜도 '0건이면 다른 경로로' 넘어가게 합니다 (2026-12-07 수정) ──
+  // 예전 조건식 `result.failed || (!items.length && market)`은 시장을 고르지 않은(전체)
+  // 조회에서 실시간이 0건을 돌려주면 곧바로 끝나 버렸습니다. 7일·1개월 시세 추이는
+  // 날짜별로 시장을 고르지 않고(전체 시장) 부르므로, 하루라도 0건이 오면 그날이
+  // 빈 칸으로 남았습니다. 이제 과거 날짜이면서 0건이면 경매원천정보 → 농림축산식품
+  // 오픈API 순서로 한 번 더 확인합니다(휴장일이면 그대로 '경락 없음'으로 확정).
+  // ※ 오늘 날짜 + 전체 시장은 예전 그대로 곧바로 직전 날짜로 넘깁니다
+  //   (아직 경매 전인 아침에 빈 응답이 정상이라, 다른 경로를 다 돌면 느려지기만 합니다).
+  const pastDate = dateIso < kstTodayIso();
+
   // 1) 실시간 경매정보 (기본 경로)
   if (mode !== "origin") {
     result = await queryUpstream(REALTIME_URL, baseParams, conds, serviceKey, atOpts);
@@ -637,12 +651,12 @@ async function collectDate(dateIso, ctx) {
   }
 
   // 2) 기본 경로가 죽었거나 결과가 비었으면 경매원천정보(마감 후 확정 데이터)로 넘어갑니다.
-  if (result.failed || (!result.items.length && market)) {
+  if (result.failed || (!result.items.length && (!!market || pastDate))) {
     const alt = await queryUpstream(ORIGIN_URL, baseParams, conds, serviceKey, atOpts);
     routes.push({ provider: "origin", date: dateIso, failed: alt.failed, error: alt.failure });
     if (!alt.failed) {
       // 다른 경로에서 정상 응답을 받았습니다(0건이어도 '응답을 받은' 것입니다).
-      degraded = result.failed && mode !== "origin" ? true : degraded;
+      if (result.failed && mode !== "origin") degraded = true;
       result = alt;
       source = "origin";
     }
@@ -650,10 +664,14 @@ async function collectDate(dateIso, ctx) {
 
   // 3) 위 두 경로가 모두 죽었거나 2차가 0건이면 마지막으로 농림축산식품
   //    공공데이터포털 오픈 API를 한 번 더 시도합니다(정식 키가 있을 때만).
-  if (result.failed || (degraded && !result.items.length)) {
+  //    과거 날짜는 경매원천정보가 0건이어도 한 번 확인합니다 — 휴장일이면 그대로 '경락 없음'으로
+  //    확정되고, 원천이 일부 시장을 빠뜨린 날이면 3차 경로가 그 빈 자리를 메웁니다.
+  const pastEmpty = pastDate && !result.failed && !result.items.length;
+  if (result.failed || ((degraded || pastEmpty) && !result.items.length)) {
     const mf = await fetchMafra(dateIso, market, item, mafraKey, {
       deadline,
-      stopIfEmpty: !!quick || !!ctx.stopIfEmpty,
+      // 과거 날짜의 빈 자료는 대표 시장 두 곳만 확인하고 멈춥니다(휴장일 확인이 2~3초로 끝남).
+      stopIfEmpty: !!quick || !!ctx.stopIfEmpty || pastDate,
       // '그날 경락이 있는지'만 빨리 보는 것이므로 대표 시장 2곳(서울가락·인천남촌)만 봅니다.
       // 8곳을 보면 그 중 느린 시장 하나가 확인 시간을 잡아먹어, 뒤이을 전국 조회 시간을 뺏겼습니다.
       probeCount: 2,
@@ -663,7 +681,8 @@ async function collectDate(dateIso, ctx) {
     });
     routes.push({ provider: "mafra", date: dateIso, failed: !!mf.error, error: mf.error || null, markets: mf.markets || null });
     if (!mf.error) {
-      degraded = true;
+      // 과거 날짜의 '경락 없음' 확인은 우회가 아니므로 degraded를 켜지 않습니다.
+      if (!pastDate) degraded = true;
       result = { items: mf.items.map(mapMafraRow), total: mf.total, cond: "openapi codes", failed: false, failure: null, mapped: true };
       source = "mafra";
       mafraEmpty = !mf.items.length;

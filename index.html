@@ -806,6 +806,258 @@
       line-height: 1.65;
     }
     .empty-state.show { display: block; }
+
+    /* ── 결과 영역 전환 탭 (경락 내역 / 가격 분석) ─────────────────
+       검색창·요약 카드는 그대로 두고, 그 아래 결과 영역만 바꿔 끼웁니다.
+       연세가 많은 분도 폰에서 바로 누를 수 있게 높이 48px·글씨 17px로 둡니다. */
+    .tabbar {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      padding: 5px;
+      margin-bottom: 12px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: #eef2ee;
+    }
+    .tab {
+      min-height: 48px;
+      padding: 8px 6px;
+      border: 0;
+      border-radius: 9px;
+      background: transparent;
+      color: #3a4a3f;
+      font-size: 17px;
+      font-weight: 700;
+      line-height: 1.2;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+      transition: background-color 0.12s ease, color 0.12s ease;
+    }
+    .tab.active {
+      background: #fff;
+      color: var(--primary);
+      font-weight: 800;
+      box-shadow: 0 1px 4px rgba(18, 60, 38, 0.16);
+    }
+    .tab:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+    /* ── 가격 분석 ───────────────────────────────────────────────
+       ① 시장·법인별 단가 비교  ② 가격대별 물량 분포  ③ 날짜별 시세 추이.
+       차트는 외부 라이브러리 없이 HTML/CSS와 SVG로만 그립니다. */
+    .an-basis {
+      margin: 0 0 12px;
+      padding: 10px 12px;
+      border: 1px solid #cfe3d7;
+      border-radius: 10px;
+      background: var(--primary-soft);
+      color: #14563a;
+      font-size: 14px;
+      line-height: 1.55;
+      word-break: keep-all;
+    }
+    .an-basis b { font-weight: 800; }
+    .an-card {
+      padding: 14px 13px 16px;
+      margin-bottom: 12px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: #fff;
+    }
+    .an-card:last-child { margin-bottom: 0; }
+    .an-title {
+      margin: 0 0 5px;
+      font-size: 19px;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+      line-height: 1.3;
+    }
+    .an-desc {
+      margin: 0 0 12px;
+      color: var(--muted);
+      font-size: 13.5px;
+      line-height: 1.5;
+      word-break: keep-all;
+    }
+    .an-switch { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    .an-chip {
+      min-height: 44px;
+      padding: 9px 16px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: #fff;
+      color: var(--text);
+      font-size: 16px;
+      font-weight: 700;
+      line-height: 1.2;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+    }
+    .an-chip.active { background: var(--primary); border-color: var(--primary); color: #fff; font-weight: 800; }
+    .an-chip:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+    .an-key {
+      margin: 0 0 12px;
+      font-size: 16px;
+      font-weight: 700;
+      line-height: 1.6;
+      word-break: keep-all;
+    }
+    .an-key b { color: var(--primary); }
+    .an-empty {
+      margin: 0;
+      padding: 18px 6px;
+      color: var(--muted);
+      font-size: 15px;
+      line-height: 1.6;
+      text-align: center;
+      word-break: keep-all;
+    }
+    .an-more {
+      display: block;
+      width: 100%;
+      min-height: 46px;
+      margin-top: 10px;
+      padding: 10px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #f7f9f7;
+      color: var(--text);
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+    }
+    /* ① 단가 비교 — 한 곳당 이름·평균가·막대·세부 숫자 */
+    .bd-row { padding: 11px 0 10px; border-top: 1px solid #eef2ef; }
+    .bd-row:first-child { border-top: 0; padding-top: 0; }
+    .bd-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+    .bd-name {
+      min-width: 0;
+      font-size: 17px;
+      font-weight: 800;
+      line-height: 1.3;
+      word-break: keep-all;
+    }
+    .bd-rank {
+      display: inline-block;
+      min-width: 18px;
+      margin-right: 4px;
+      color: #8b988e;
+      font-size: 13px;
+      font-weight: 700;
+      vertical-align: 1px;
+    }
+    .bd-avg {
+      flex: 0 0 auto;
+      color: #2c6b4b;
+      font-size: 21px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .bd-row.top .bd-avg { color: var(--primary); }
+    .bd-bar {
+      height: 12px;
+      margin: 7px 0 6px;
+      border-radius: 999px;
+      background: #f0f3f1;
+      overflow: hidden;
+    }
+    .bd-bar > span {
+      display: block;
+      height: 100%;
+      border-radius: 999px;
+      background: #a9cdb9;
+    }
+    .bd-row.top .bd-bar > span { background: var(--primary); }
+    .bd-meta {
+      color: #4b594f;
+      font-size: 13.5px;
+      line-height: 1.45;
+      word-break: keep-all;
+    }
+    /* ② 가격대별 물량 분포 — 세로 막대(히스토그램) */
+    .hist {
+      display: flex;
+      align-items: flex-end;
+      gap: 4px;
+      height: 178px;
+      padding-top: 4px;
+    }
+    .hist-col {
+      flex: 1 1 0;
+      min-width: 0;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      align-items: center;
+    }
+    .hist-val {
+      margin-bottom: 3px;
+      color: #3a4a3f;
+      font-size: 12px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .hist-bar {
+      width: 100%;
+      max-width: 76px;
+      border-radius: 6px 6px 2px 2px;
+      background: #a9cdb9;
+    }
+    .hist-col.core .hist-bar { background: var(--primary); }
+    .hist-col.core .hist-val { color: var(--primary); }
+    .hist-x {
+      margin-top: 5px;
+      color: var(--muted);
+      font-size: 11px;
+      line-height: 1.2;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .hist-x span { color: #9aa79f; }
+    .hist-col.core .hist-x { color: var(--primary); font-weight: 800; }
+    .hist-table { margin-top: 12px; }
+    /* 분석 안의 작은 표(가격대별·날짜별) */
+    .mini-table { width: 100%; table-layout: auto; border-collapse: collapse; font-size: 14px; }
+    .mini-table th, .mini-table td { padding: 7px 4px; border-bottom: 1px solid #eef2ef; white-space: nowrap; }
+    .mini-table th { color: #46544a; font-size: 12.5px; font-weight: 800; background: #fafbf9; }
+    .mini-table td.num, .mini-table th.num { text-align: right; font-variant-numeric: tabular-nums; }
+    .mini-table tr.core td { color: var(--primary); font-weight: 800; }
+    /* ③ 시세 추이 — SVG 궤은선 */
+    .trend-status { margin: 0 0 8px; color: var(--muted); font-size: 13.5px; line-height: 1.45; }
+    .trend-legend { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 4px; color: #3a4a3f; font-size: 14px; font-weight: 700; }
+    .trend-legend .lg { display: inline-flex; align-items: center; gap: 6px; }
+    .trend-legend .sw { display: inline-block; width: 18px; height: 4px; border-radius: 2px; }
+    .trend-chart { width: 100%; }
+    .trend-chart svg { display: block; width: 100%; height: auto; }
+    .chart-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 10px;
+      margin: 8px 0 2px;
+      color: #3a4a3f;
+      font-size: 13.5px;
+      font-weight: 800;
+    }
+    .chart-head span:last-child { color: var(--primary); font-variant-numeric: tabular-nums; }
+    .chart-head.sub span:last-child { color: #4b594f; font-weight: 700; }
+    .trend-summary { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+    .ts-item { padding: 10px 11px; border: 1px solid var(--border); border-radius: 10px; background: #fafbf9; }
+    .ts-lab { color: #4b594f; font-size: 13px; font-weight: 700; line-height: 1.3; }
+    .ts-val { margin-top: 3px; font-size: 18px; font-weight: 800; line-height: 1.25; font-variant-numeric: tabular-nums; word-break: keep-all; }
+    .ts-val.up { color: #c2410c; }
+    .ts-val.down { color: #1d4ed8; }
+    .ts-val.flat { color: #4b594f; }
+    .trend-table { margin-top: 12px; }
+    .trend-table summary { cursor: pointer; padding: 10px 2px; color: var(--primary); font-size: 15px; font-weight: 800; }
     .toast {
       position: fixed;
       bottom: 20px;
@@ -908,6 +1160,17 @@
       /* 구분행 포함 체크 상자는 한 줄을 다 쓰고, 복사 버튼 둘은 다음 줄을 반씩 채웁니다 */
       .sb-check { flex: 1 1 100%; justify-content: center; min-height: 42px; font-size: 15px; }
       .sb-right .btn { flex: 1 1 0; min-height: 42px; font-size: 15px; }
+      /* 가격 분석: 폰에서는 카드 여백을 줄이고 요약 칸은 한 줄에 하나씩 */
+      .tabbar { gap: 5px; padding: 4px; }
+      .tab { min-height: 50px; font-size: 16px; }
+      .an-card { padding: 12px 10px 14px; }
+      .an-title { font-size: 18px; }
+      .hist { height: 168px; gap: 3px; }
+      .hist-val { font-size: 11.5px; }
+      .hist-x { font-size: 10.5px; }
+      .bd-avg { font-size: 20px; }
+      .trend-summary { grid-template-columns: 1fr; }
+      .ts-val { font-size: 19px; }
       /* 표는 패널 안쪽 여백까지 넓게 씁니다. 왼쪽 선택 칸(16px) 자리를 이 여백에서
          내어, 품목·규격·물량·경락가 네 열 너비는 그대로 두고도 네 열이 한 화면에
          다 들어오게 합니다(360px 폰: 346px = 선택 16 + 네 열 330). */
@@ -1046,6 +1309,13 @@
     <p class="outlier-note" id="outlierNote" role="status" aria-live="polite"></p>
 
     <section class="panel">
+      <!-- 결과 영역 전환 탭 — 검색창과 위 요약 카드는 그대로 두고, 아래 결과 영역만 바꿉니다. -->
+      <div class="tabbar hide" id="resultTabs" role="tablist" aria-label="결과 보기 방식">
+        <button class="tab active" id="tabList" type="button" role="tab" aria-selected="true" aria-controls="listView" tabindex="0" data-tab="list">경락 내역</button>
+        <button class="tab" id="tabAnalysis" type="button" role="tab" aria-selected="false" aria-controls="analysisView" tabindex="-1" data-tab="analysis">📊 가격 분석</button>
+      </div>
+
+      <div id="listView" role="tabpanel" aria-labelledby="tabList">
       <div class="toolbar">
         <div class="toolbar-title">
           <strong id="resultTitle">경락 내역</strong>
@@ -1084,6 +1354,53 @@
         </table>
       </div>
       <p class="empty-state" id="emptyState" role="status" aria-live="polite"></p>
+      </div><!-- /listView -->
+
+      <!-- 가격 분석 — ①·②는 지금 화면의 자료로 바로 계산하고, ③만 날짜별로 따로 받아 과금니다. -->
+      <div id="analysisView" class="hide" role="tabpanel" aria-labelledby="tabAnalysis">
+        <p class="an-basis" id="anBasis"></p>
+
+        <section class="an-card" aria-labelledby="anBdTitle">
+          <h2 class="an-title" id="anBdTitle">① 시장·법인별 단가 비교</h2>
+          <p class="an-desc">지금 조회한 자료에서 어느 도매시장·법인이 비싸게 팔았는지 평균 단가가 높은 순서로 보여 줍니다.</p>
+          <div class="an-switch" role="group" aria-label="비교 기준 고르기">
+            <button type="button" class="an-chip active" data-bd="market" aria-pressed="true">도매시장별</button>
+            <button type="button" class="an-chip" data-bd="corp" aria-pressed="false">법인별</button>
+          </div>
+          <p class="an-key" id="anBdKey"></p>
+          <div class="bd-list" id="bdList"></div>
+          <button type="button" class="an-more hide" id="bdMore"></button>
+        </section>
+
+        <section class="an-card" aria-labelledby="anHistTitle">
+          <h2 class="an-title" id="anHistTitle">② 가격대별 물량 분포</h2>
+          <p class="an-desc">가격을 같은 폭으로 나눠 어느 가격대에 물량이 몰렸는지 봅니다. 막대 위 숫자는 전체 물량에서 차지하는 비중입니다.</p>
+          <p class="an-key" id="anHistKey"></p>
+          <div class="hist" id="histBox"></div>
+          <div class="hist-table" id="histTable"></div>
+        </section>
+
+        <section class="an-card" aria-labelledby="anTrendTitle">
+          <h2 class="an-title" id="anTrendTitle">③ 날짜별 시세 추이</h2>
+          <p class="an-desc">날짜별로 따로 받아 오면서 그래프가 채워집니다. 휴장일(일요일·공휴일)은 건너뜁니다.</p>
+          <div class="an-switch" role="group" aria-label="기간 고르기">
+            <button type="button" class="an-chip active" data-range="7" aria-pressed="true">최근 7일</button>
+            <button type="button" class="an-chip" data-range="30" aria-pressed="false">최근 1개월</button>
+          </div>
+          <p class="trend-status" id="trendStatus" role="status" aria-live="polite"></p>
+          <div class="trend-legend" aria-hidden="true">
+            <span class="lg"><span class="sw" style="background:#1f7a4c"></span>평균가</span>
+            <span class="lg"><span class="sw" style="background:#d97706"></span>최고가</span>
+            <span class="lg"><span class="sw" style="background:#2f6fa8"></span>최저가</span>
+          </div>
+          <div class="trend-chart" id="trendChart"></div>
+          <div class="trend-summary" id="trendSummary"></div>
+          <details class="trend-table" id="trendTableWrap">
+            <summary id="trendTableSum">날짜별 숫자 보기</summary>
+            <div id="trendTable"></div>
+          </details>
+        </section>
+      </div><!-- /analysisView -->
     </section>
   </div>
 
@@ -2562,6 +2879,9 @@
       paintRows(); // lastRows가 비어 있으므로 입력 안내 한 줄만 그려집니다
       paintSpecBar(); // 대기 화면에는 규격 칩을 띄우지 않습니다
       paintOriginMarketBar(); // 산지도 비었으니 시장 칩 줄을 감춥니다
+      paintResultTabs(); // 내역이 없으니 [경락 내역]/[가격 분석] 탭도 감춥니다
+      setResultTab(TAB_LIST); // 가격 분석을 보다가 비우면 내역 화면으로 돌아갑니다
+      trend = null;
       shownFallback = null;
       showFallbackNotice(null);
     }
@@ -2942,8 +3262,638 @@
       paintSummary(lastItem);
       paintRows();
       paintOriginMarketBar();
+      paintResultTabs();
+      // 가격 분석을 보고 있으면 새 자료로 다시 그립니다(①②는 그 자리에서, ③은 날짜별로 다시).
+      if (resultTab === TAB_ANALYSIS) {
+        if (!lastRows.length) setResultTab(TAB_LIST);
+        else {
+          paintAnalysis();
+          loadTrend(trendRange);
+        }
+      }
     }
 
+    // ══ 가격 분석 (경락 내역 / 📊 가격 분석) ═════════════════════
+    // ① 시장·법인별 단가 비교  ② 가격대별 물량 분포  ③ 날짜별 시세 추이
+    // ①②는 이미 받아 둔 조회 결과(lastRows)로 그 자리에서 계산합니다.
+    //   → 화면의 규격 칩(selectedStd)과 이상치 제외 기준을 그대로 따릅니다.
+    // ③만 날짜별로 /api/auction을 따로 부릅니다
+    //   (가격 분석창을 열거나 7일·1개월을 눌렀을 때만, 동시 4개씩, 중간에 취소 가능).
+    const TAB_LIST = "list";
+    const TAB_ANALYSIS = "analysis";
+    let resultTab = TAB_LIST;
+    let bdMode = "market";   // market = 도매시장별, corp = 법인별
+    let bdExpanded = false;
+    const BD_FIRST_SHOW = 8; // ①에서 처음에 보여 줄 줄 수
+
+    function setResultTab(next) {
+      const isA = next === TAB_ANALYSIS;
+      resultTab = isA ? TAB_ANALYSIS : TAB_LIST;
+      const listView = document.getElementById("listView");
+      const analysisView = document.getElementById("analysisView");
+      const tabListBtn = document.getElementById("tabList");
+      const tabAnalysisBtn = document.getElementById("tabAnalysis");
+      if (listView) listView.classList.toggle("hide", isA);
+      if (analysisView) analysisView.classList.toggle("hide", !isA);
+      if (tabListBtn) {
+        tabListBtn.classList.toggle("active", !isA);
+        tabListBtn.setAttribute("aria-selected", String(!isA));
+        tabListBtn.tabIndex = isA ? -1 : 0;
+      }
+      if (tabAnalysisBtn) {
+        tabAnalysisBtn.classList.toggle("active", isA);
+        tabAnalysisBtn.setAttribute("aria-selected", String(isA));
+        tabAnalysisBtn.tabIndex = isA ? 0 : -1;
+      }
+      if (isA) {
+        paintAnalysis();          // ①② — 지금 자료로 바로
+        loadTrend(trendRange);    // ③ — 분석창을 열 때 처음 한 번
+      } else {
+        cancelTrend();            // 분석창을 닫으면 날짜별 조회를 멈춥니다
+      }
+    }
+
+    // 내역이 없으면(대기·0건) 분석할 것이 없으므로 탭을 감춥니다.
+    function paintResultTabs() {
+      const tabs = document.getElementById("resultTabs");
+      if (!tabs) return;
+      tabs.classList.toggle("hide", !lastRows.length);
+    }
+
+    function paintAnalysis() {
+      if (!document.getElementById("anBasis")) return;
+      paintAnalysisBasis();
+      paintBreakdownChips();
+      paintBreakdown();
+      paintHistogram();
+      paintTrend();
+    }
+
+    // 분석 기준 안내 — 어느 조건·규격·날짜의 자료인지 먼저 밝힙니다.
+    function paintAnalysisBasis() {
+      const el = document.getElementById("anBasis");
+      if (!el) return;
+      if (!lastRows.length) {
+        el.innerHTML = "분석할 경락 내역이 없습니다. 먼저 품목을 검색해 주세요.";
+        return;
+      }
+      const view = viewRows();
+      const outliers = view.filter((r) => r.outlier).length;
+      const bits = [`<b>${esc(lastItem || "전체")}</b>`, selectedStd ? `규격 <b>${esc(selectedStd)}</b>` : "규격 전체", `<b>${fmt(view.length)}건</b>`];
+      if (outliers) bits.push(`이상치 ${fmt(outliers)}건 제외`);
+      const day = shownFallback ? dateLabel(shownFallback.resolved) : dateLabel(shownDateText());
+      el.innerHTML = `${bits.join(" · ")} · ${day ? `${day} 기준 · ` : ""}위 요약 카드와 같은 기준으로 계산했습니다.`;
+    }
+
+    function paintBreakdownChips() {
+      const chips = document.querySelectorAll("#analysisView .an-chip[data-bd]");
+      Array.prototype.forEach.call(chips, (b) => {
+        const on = (b.dataset.bd || "market") === bdMode;
+        b.classList.toggle("active", on);
+        b.setAttribute("aria-pressed", String(on));
+      });
+    }
+
+    // ① 도매시장별·법인별 평균 단가 비교 — 평균가가 높은 순서, 막대 길이는 평균가 크기
+    function paintBreakdown() {
+      const listEl = document.getElementById("bdList");
+      const keyEl = document.getElementById("anBdKey");
+      const moreBtn = document.getElementById("bdMore");
+      if (!listEl || !keyEl) return;
+      const isMarket = bdMode === "market";
+      const rows = viewRows().filter((r) => !r.outlier && Number(r.cost) > 0);
+      const map = new Map();
+      rows.forEach((r) => {
+        const name = (isMarket ? r.whsalname : r.cmpname) || "";
+        if (!name) return;
+        const key = isMarket ? `${r.whsalcd || ""}|${name}` : name;
+        if (!map.has(key)) map.set(key, { name, rows: [] });
+        map.get(key).rows.push(r);
+      });
+      const groups = Array.from(map.values())
+        .map((g) => {
+          const costs = g.rows.map((r) => Number(r.cost));
+          return {
+            name: g.name,
+            avg: Math.round(costs.reduce((s, v) => s + v, 0) / costs.length),
+            max: Math.max.apply(null, costs),
+            min: Math.min.apply(null, costs),
+            count: g.rows.length,
+            qty: g.rows.reduce((s, r) => s + Number(r.qty || 0), 0),
+          };
+        })
+        .sort((a, b) => b.avg - a.avg || b.count - a.count || a.name.localeCompare(b.name, "ko"));
+
+      if (!groups.length) {
+        keyEl.textContent = "";
+        listEl.innerHTML = `<p class="an-empty">비교할 ${isMarket ? "도매시장" : "법인"}별 경락 내역이 없습니다.</p>`;
+        if (moreBtn) moreBtn.classList.add("hide");
+        return;
+      }
+      const unit = isMarket ? "도매시장" : "법인";
+      keyEl.innerHTML = `${unit} <b>${fmt(groups.length)}곳</b>에서 거래됐습니다. 평균 단가가 가장 높은 곳은 <b>${esc(groups[0].name)}</b> — <b>${fmt(groups[0].avg)}원</b>입니다.`;
+      const top = groups[0].avg || 1;
+      const shown = bdExpanded ? groups : groups.slice(0, BD_FIRST_SHOW);
+      listEl.innerHTML = shown
+        .map((g, i) => {
+          const w = Math.max(3, Math.round((g.avg / top) * 100));
+          return `<div class="bd-row${i === 0 ? " top" : ""}">
+          <div class="bd-head">
+            <span class="bd-name"><span class="bd-rank">${i + 1}</span>${esc(g.name)}</span>
+            <span class="bd-avg">${fmt(g.avg)}원</span>
+          </div>
+          <div class="bd-bar"><span style="width:${w}%"></span></div>
+          <div class="bd-meta">최고 ${fmt(g.max)} · 최저 ${fmt(g.min)} · ${fmt(g.qty)}상자 · ${fmt(g.count)}건</div>
+        </div>`;
+        })
+        .join("");
+      if (moreBtn) {
+        moreBtn.classList.toggle("hide", groups.length <= BD_FIRST_SHOW && !bdExpanded);
+        moreBtn.textContent = bdExpanded ? "접기" : `더 보기 (${fmt(Math.max(0, groups.length - shown.length))}곳 더)`;
+      }
+    }
+
+    // ② 가격대별 물량 분포 — 가격을 같은 폭으로 나누고 구간별 물량·건수를 셉니다.
+    // 이상치 의심 값은 분포를 망가뜨리므로 빼고, 구간 수는 6~9개로 잡아 폰에서도 읽히게 합니다.
+    function histogramOf(rows) {
+      const priced = rows.filter((r) => !r.outlier && Number(r.cost) > 0);
+      if (!priced.length) return null;
+      let lo0 = Infinity;
+      let hi0 = 0;
+      priced.forEach((r) => {
+        const c = Number(r.cost);
+        if (c < lo0) lo0 = c;
+        if (c > hi0) hi0 = c;
+      });
+      const span = hi0 - lo0;
+      const STEPS = [500, 1000, 2000, 2500, 5000, 10000, 20000, 50000];
+      let step = STEPS.find((s) => span / s <= 6);
+      if (!step) step = Math.ceil(span / 6 / 10000) * 10000 || 10000;
+      const start = Math.floor(lo0 / step) * step;
+      const nb = Math.max(1, Math.min(9, Math.ceil((span + 1) / step)));
+      const bins = [];
+      for (let i = 0; i < nb; i += 1) bins.push({ from: start + i * step, to: start + (i + 1) * step, qty: 0, count: 0 });
+      let totalQty = 0;
+      priced.forEach((r) => {
+        const c = Number(r.cost);
+        const i = Math.min(bins.length - 1, Math.max(0, Math.floor((c - start) / step)));
+        bins[i].qty += Number(r.qty || 0);
+        bins[i].count += 1;
+        totalQty += Number(r.qty || 0);
+      });
+      // 물량이 비어 있는 자료면 건수로 비중을 냅니다.
+      const useQty = totalQty > 0;
+      const total = useQty ? totalQty : priced.length;
+      return { bins, step, useQty, total, excluded: rows.length - priced.length };
+    }
+
+    function paintHistogram() {
+      const box = document.getElementById("histBox");
+      const keyEl = document.getElementById("anHistKey");
+      const tableEl = document.getElementById("histTable");
+      if (!box || !keyEl) return;
+      const h = histogramOf(viewRows());
+      if (!h) {
+        keyEl.textContent = "";
+        box.innerHTML = '<p class="an-empty">가격대를 나눌 경락 내역이 없습니다.</p>';
+        if (tableEl) tableEl.innerHTML = "";
+        return;
+      }
+      const val = (b) => (h.useQty ? b.qty : b.count);
+      const maxV = Math.max.apply(null, h.bins.map(val));
+      let core = 0;
+      h.bins.forEach((b, i) => { if (val(b) > val(h.bins[core])) core = i; });
+      const pctOf = (b) => (h.total ? (val(b) / h.total) * 100 : 0);
+      const pctText = (p) => (p >= 10 ? `${Math.round(p)}%` : `${p.toFixed(1)}%`);
+      box.innerHTML = h.bins
+        .map((b, i) => {
+          const p = pctOf(b);
+          const hpx = maxV ? Math.max(5, Math.round((val(b) / maxV) * 104)) : 5;
+          return `<div class="hist-col${i === core ? " core" : ""}">
+          <div class="hist-val">${pctText(p)}</div>
+          <div class="hist-bar" style="height:${hpx}px"></div>
+          <div class="hist-x">${fmt(b.from)}<br><span>~${fmt(b.to)}</span></div>
+        </div>`;
+        })
+        .join("");
+      const cb = h.bins[core];
+      keyEl.innerHTML = `가장 많이 거래된 가격대는 <b>${fmt(cb.from)}~${fmt(cb.to)}원</b> — 전체 ${h.useQty ? "물량" : "건수"}의 <b>${pctText(pctOf(cb))}</b>(${fmt(val(cb))}${h.useQty ? "상자" : "건"})입니다.`;
+      if (tableEl) {
+        tableEl.innerHTML = `<table class="mini-table"><thead><tr><th>가격대(원)</th><th class="num">물량(상자)</th><th class="num">비중</th><th class="num">건수</th></tr></thead><tbody>${h.bins
+          .map((b, i) => `<tr${i === core ? ' class="core"' : ""}><td>${fmt(b.from)}~${fmt(b.to)}</td><td class="num">${fmt(b.qty)}</td><td class="num">${pctText(pctOf(b))}</td><td class="num">${fmt(b.count)}</td></tr>`)
+          .join("")}</tbody></table>${
+          h.excluded ? `<p class="an-desc" style="margin:8px 0 0">이상치 의심 ${fmt(h.excluded)}건은 분포에서 뺐습니다.</p>` : ""
+        }`;
+      }
+    }
+
+    // ── ③ 날짜별 시세 추이 ────────────────────────────────────────
+    // 분석창을 열거나 7일·1개월을 눌렀을 때만, 날짜별로 /api/auction을 동시 4개씩 부릅니다.
+    // 과거 날짜는 엣지 캐시(TTL 600초)에 담기므로 두 번째부터는 빠릅니다.
+    // 검색 조건이 바뀌거나 창을 닫으면 AbortController로 진행 중인 요청을 취소합니다.
+    const TREND_CACHE = new Map(); // `${조건}|${날짜}` → 그날 응답 행(같은 날짜를 다시 부르지 않음)
+    const TREND_CACHE_MAX = 90;
+    const TREND_CONCURRENCY = 4;
+    const TREND_TIMEOUT_MS = 20000;
+    const TREND_COLORS = { avg: "#1f7a4c", max: "#d97706", min: "#2f6fa8" };
+    let trendRange = 7;
+    let trendSeq = 0;
+    let trend = null;
+
+    function sundayOf(ymd) {
+      const t = Date.parse(`${ymd.slice(0, 4)}-${ymd.slice(4, 6)}-${ymd.slice(6, 8)}T00:00:00Z`);
+      return Number.isFinite(t) ? new Date(t).getUTCDay() === 0 : false;
+    }
+    function shiftYmd(ymd, delta) {
+      const t = Date.parse(`${ymd.slice(0, 4)}-${ymd.slice(4, 6)}-${ymd.slice(6, 8)}T00:00:00Z`);
+      if (!Number.isFinite(t)) return ymd;
+      const d = new Date(t + delta * 86400000);
+      return `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, "0")}${String(d.getUTCDate()).padStart(2, "0")}`;
+    }
+    function mmddOf(ymd) {
+      return `${Number(ymd.slice(4, 6))}/${Number(ymd.slice(6, 8))}`;
+    }
+    function todayYmd() {
+      const d = new Date();
+      return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`;
+    }
+    function trendCondNow() {
+      const c = shownCond || condOfInputs();
+      const raw = String(c.date || "").replace(/[^0-9]/g, "");
+      return {
+        date: raw.length === 8 ? raw : dateInput.value.replace(/-/g, ""),
+        item: c.item || "",
+        market: c.market || "",
+        origin: c.origin || "",
+      };
+    }
+    function trendSigOf(c) {
+      return `${c.date}|${c.item}|${c.market}|${c.origin}`;
+    }
+    function dateSignal(outer) {
+      try {
+        if (typeof AbortSignal !== "undefined" && AbortSignal.any && AbortSignal.timeout) {
+          return AbortSignal.any([outer, AbortSignal.timeout(TREND_TIMEOUT_MS)]);
+        }
+      } catch (_) {}
+      return outer;
+    }
+    function cancelTrend() {
+      trendSeq += 1;
+      if (trend && trend.controller) {
+        try { trend.controller.abort(); } catch (_) {}
+      }
+      if (trend) trend.loading = false;
+    }
+    async function fetchDateRows(ymd, cond, signal) {
+      const params = new URLSearchParams({
+        date: ymd,
+        item: cond.item,
+        market: cond.origin ? "" : cond.market,
+        origin: originQueryOf(cond.origin),
+        fallbackLatest: "0",
+      });
+      const res = await fetch(`/api/auction?${params.toString()}`, signal ? { signal } : undefined);
+      if (!res.ok) throw new Error(`http_${res.status}`);
+      const json = await res.json();
+      if (!Array.isArray(json.rows)) throw new Error("shape");
+      return json.rows;
+    }
+    function paintTrendChips() {
+      const chips = document.querySelectorAll("#analysisView .an-chip[data-range]");
+      Array.prototype.forEach.call(chips, (b) => {
+        const on = Number(b.dataset.range) === trendRange;
+        b.classList.toggle("active", on);
+        b.setAttribute("aria-pressed", String(on));
+      });
+    }
+
+    function loadTrend(range) {
+      const want = Number(range) === 30 ? 30 : 7;
+      trendRange = want;
+      paintTrendChips();
+      const cond = trendCondNow();
+      if ((!cond.item && !cond.origin) || !cond.date || cond.date.length !== 8) {
+        cancelTrend();
+        trend = null;
+        paintTrend();
+        return;
+      }
+      cancelTrend();
+      const seq = trendSeq;
+      let controller = null;
+      try { controller = new AbortController(); } catch (_) {}
+      const sig = trendSigOf(cond);
+      const dates = [];
+      for (let i = 0; i < want; i += 1) {
+        const ymd = shiftYmd(cond.date, -i);
+        if (i > 0 && sundayOf(ymd)) continue; // 일요일은 전국 도매시장 휴장이라 부르지 않습니다
+        dates.push(ymd);
+      }
+      trend = { seq, range: want, sig, cond, dates, byDate: new Map(), done: 0, failed: 0, loading: true, controller };
+      paintTrend();
+      let next = 0;
+      const worker = async () => {
+        for (;;) {
+          if (seq !== trendSeq || !trend) return;
+          const i = next;
+          next += 1;
+          if (i >= dates.length) return;
+          const ymd = dates[i];
+          const key = `${sig}|${ymd}`;
+          let rows = TREND_CACHE.get(key);
+          if (!rows) {
+            // 한 번 실패한 날짜는 0.4초 뒤 한 번만 더 받아 봅니다(원천이 가끔 한 번씩 늦을 때
+            // 그래프에서 그 날만 빼놓지 않도록). 두 번 다 실패하면 '받지 못한 날'로 셉니다.
+            for (let attempt = 0; attempt < 2; attempt += 1) {
+              try {
+                rows = await fetchDateRows(ymd, cond, controller ? dateSignal(controller.signal) : undefined);
+                break;
+              } catch (err) {
+                if (err && err.name === "AbortError") return;
+                rows = null;
+                if (attempt === 0) await new Promise((r) => setTimeout(r, 400));
+              }
+            }
+            if (rows) {
+              if (TREND_CACHE.size >= TREND_CACHE_MAX) TREND_CACHE.delete(TREND_CACHE.keys().next().value);
+              TREND_CACHE.set(key, rows);
+            }
+          }
+          if (seq !== trendSeq || !trend) return;
+          trend.done += 1;
+          if (rows) {
+            markOutliers(rows); // 날짜마다 같은 품목·규격 안에서 이상치를 걷어냅니다
+            trend.byDate.set(ymd, rows);
+          } else {
+            trend.failed += 1;
+          }
+          paintTrend();
+        }
+      };
+      const n = Math.min(TREND_CONCURRENCY, dates.length);
+      const jobs = [];
+      for (let k = 0; k < n; k += 1) jobs.push(worker());
+      Promise.all(jobs)
+        .then(() => {
+          if (seq === trendSeq && trend) {
+            trend.loading = false;
+            paintTrend();
+          }
+        })
+        .catch(() => {});
+    }
+
+    // 받아 둔 날짜별 행 → 날짜별 {평균·최고·최저} — 규격 칩·이상치 제외 기준은 화면 그대로
+    function trendPoints() {
+      if (!trend) return [];
+      const out = [];
+      trend.dates.forEach((ymd) => {
+        const rows = trend.byDate.get(ymd);
+        if (!rows || !rows.length) return;
+        let list = trend.cond.origin ? rows.filter((r) => originMatches(r.sanname, trend.cond.origin)) : rows;
+        if (trend.cond.market) list = list.filter((r) => marketMatches(r, trend.cond.market));
+        if (selectedStd) list = list.filter((r) => specKeyOf(r.std) === selectedStd);
+        const priced = list.filter((r) => !r.outlier && Number(r.cost) > 0);
+        if (!priced.length) return;
+        let sum = 0;
+        let mx = 0;
+        let mn = Infinity;
+        let qty = 0;
+        priced.forEach((r) => {
+          const c = Number(r.cost);
+          sum += c;
+          if (c > mx) mx = c;
+          if (c < mn) mn = c;
+          qty += Number(r.qty || 0);
+        });
+        out.push({ ymd, avg: Math.round(sum / priced.length), max: mx, min: mn, count: priced.length, qty });
+      });
+      return out.sort((a, b) => a.ymd.localeCompare(b.ymd));
+    }
+
+    function pctOfBase(d, base) {
+      if (!base) return "";
+      const p = (d / base) * 100;
+      return ` (${p > 0 ? "+" : ""}${p.toFixed(1)}%)`;
+    }
+
+    function paintTrend() {
+      const statusEl = document.getElementById("trendStatus");
+      const chartEl = document.getElementById("trendChart");
+      const sumEl = document.getElementById("trendSummary");
+      const tableEl = document.getElementById("trendTable");
+      const sumHead = document.getElementById("trendTableSum");
+      if (!statusEl || !chartEl) return;
+      if (!trend) {
+        statusEl.textContent = "";
+        chartEl.innerHTML = '<p class="an-empty">품목을 검색하면 날짜별 시세가 나옵니다.</p>';
+        if (sumEl) sumEl.innerHTML = "";
+        if (tableEl) tableEl.innerHTML = "";
+        return;
+      }
+      const points = trendPoints();
+      const from = mmddOf(trend.dates[trend.dates.length - 1]);
+      const to = mmddOf(trend.dates[0]);
+      const bits = [];
+      if (trend.loading) bits.push(`지난 ${trend.range}일 자료를 받는 중 (${trend.done}/${trend.dates.length}일)`);
+      else bits.push(`${from}~${to} · 거래일 ${fmt(points.length)}일`);
+      if (trend.failed && !trend.loading) bits.push(`받지 못한 날 ${fmt(trend.failed)}일`);
+      if (points.length && points[points.length - 1].ymd === todayYmd()) bits.push("오늘 값은 경매 전 잠정치");
+      const multiSpec = selectedStd ? false : specGroups(lastRows).length > 1;
+      statusEl.textContent = bits.join(" · ") + (multiSpec ? " · 규격 전체(여러 규격 섞임)" : selectedStd ? ` · ${selectedStd} 규격 기준` : "");
+      // 그림 폭은 지금 칸 너비에 맞춰 그립니다(넓은 화면에서 글씨·선이 필요 없이 커지지 않게).
+      const chartW = Math.max(300, Math.min(640, Math.round(chartEl.clientWidth || 336)));
+      chartEl.innerHTML = points.length
+        ? trendChartHtml(points, chartW)
+        : `<p class="an-empty">${trend.loading ? "그래프를 그리는 중입니다…" : "이 기간에 경락 내역이 없습니다."}</p>`;
+      if (sumEl) sumEl.innerHTML = trendSummaryHtml(points);
+      if (tableEl) tableEl.innerHTML = points.length ? trendTableHtml(points) : "";
+      if (sumHead) sumHead.textContent = `날짜별 숫자 보기 (${fmt(points.length)}일)`;
+    }
+
+    // SVG 꺾은선 — 바깥 라이브러리 없이 직접 그립니다(가볍고 선명하게).
+    // 평균가와 최고·최저가는 값 폭이 너무 달라(예: 평균 1.8~2.2만, 최고 4.9만) 한 그림에
+    // 같이 그리면 평균선이 납작해집니다. 그래서 큰 그림은 평균가, 작은 그림은 최고·최저로
+    // 나누어 각자의 폭에 맞춰 그립니다.
+    function trendAxisOf(values) {
+      let lo = Math.min.apply(null, values);
+      let hi = Math.max.apply(null, values);
+      if (!(hi > lo)) hi = lo + 1000;
+      const pv = (hi - lo) * 0.12;
+      return { lo: Math.max(0, lo - pv), hi: hi + pv };
+    }
+
+    function trendLineChart(points, series, opts) {
+      const o = opts || {};
+      const W = o.W || 336;
+      const padL = 48;
+      const padR = 10;
+      const padT = o.padT == null ? 10 : o.padT;
+      const padB = o.showX ? 24 : 8;
+      const H = o.H || 140;
+      const gw = W - padL - padR;
+      const gh = H - padT - padB;
+      const vals = [];
+      points.forEach((p) => series.forEach((s) => vals.push(Number(p[s.key]))));
+      const ax = trendAxisOf(vals);
+      const yOf = (v) => padT + gh - ((v - ax.lo) / (ax.hi - ax.lo)) * gh;
+      const xOf = (i) => (points.length <= 1 ? padL + gw / 2 : padL + (gw * i) / (points.length - 1));
+      const el = [];
+      const ticks = o.showX ? [ax.lo, (ax.lo + ax.hi) / 2, ax.hi] : [ax.lo, ax.hi];
+      ticks.forEach((v) => {
+        const y = yOf(v).toFixed(1);
+        el.push('<line x1="' + padL + '" y1="' + y + '" x2="' + (W - padR) + '" y2="' + y + '" stroke="#e8eee9" stroke-width="1" />');
+        el.push('<text x="' + (padL - 6) + '" y="' + (yOf(v) + 3.5).toFixed(1) + '" text-anchor="end" font-size="10.5" fill="#7c8a80" font-variant-numeric="tabular-nums">' + fmt(Math.round(v / 10) * 10) + '</text>');
+      });
+      // 선 아래를 옅게 채우는 것은 계열이 하나일 때만(평균가 그림)
+      if (series.length === 1 && points.length > 1) {
+        const s = series[0];
+        const base = padT + gh;
+        const d = points.map((p, i) => (i ? "L" : "M") + xOf(i).toFixed(1) + "," + yOf(p[s.key]).toFixed(1)).join(" ")
+          + " L" + xOf(points.length - 1).toFixed(1) + "," + base
+          + " L" + xOf(0).toFixed(1) + "," + base + " Z";
+        el.push('<path d="' + d + '" fill="#e8f3ec" stroke="none" />');
+      }
+      series.forEach((s) => {
+        const d = points.map((p, i) => (i ? "L" : "M") + xOf(i).toFixed(1) + "," + yOf(p[s.key]).toFixed(1)).join(" ");
+        const dash = s.dash ? ' stroke-dasharray="' + s.dash + '"' : "";
+        el.push('<path d="' + d + '" fill="none" stroke="' + s.color + '" stroke-width="' + (s.width || 2)
+          + '" stroke-linejoin="round" stroke-linecap="round"' + dash + " />");
+        if (s.dots) {
+          const r = points.length <= 10 ? 3 : points.length <= 20 ? 2.4 : 1.9;
+          points.forEach((p, i) => {
+            el.push('<circle cx="' + xOf(i).toFixed(1) + '" cy="' + yOf(p[s.key]).toFixed(1) + '" r="' + r
+              + '" fill="#fff" stroke="' + s.color + '" stroke-width="2" />');
+          });
+        }
+      });
+      if (o.showX) {
+        const step = Math.max(1, Math.ceil(points.length / 5));
+        const idxs = [];
+        for (let i = 0; i < points.length; i += step) idxs.push(i);
+        if (idxs[idxs.length - 1] !== points.length - 1) idxs.push(points.length - 1);
+        idxs.forEach((i) => {
+          const anchor = i === 0 ? "start" : i === points.length - 1 ? "end" : "middle";
+          el.push('<text x="' + xOf(i).toFixed(1) + '" y="' + (H - 8) + '" text-anchor="' + anchor
+            + '" font-size="11" fill="#5d6b60">' + mmddOf(points[i].ymd) + "</text>");
+        });
+      }
+      return '<svg viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="xMidYMid meet" role="img" aria-label="'
+        + esc(o.label || "") + '">' + el.join("") + "</svg>";
+    }
+
+    function trendChartHtml(points, width) {
+      const last = points[points.length - 1];
+      const title = points.map((p) => mmddOf(p.ymd) + " " + fmt(p.avg) + "원").join(", ");
+      const head = (cls, left, right) =>
+        '<div class="chart-head' + (cls ? " " + cls : "") + '"><span>' + left + "</span><span>" + right + "</span></div>";
+      return (
+        head("", "날짜별 평균가", fmt(last.avg) + "원") +
+        trendLineChart(points, [{ key: "avg", color: TREND_COLORS.avg, width: 2.8, dots: true }], {
+          W: width,
+          H: 150,
+          padT: 14,
+          showX: false,
+          label: "날짜별 평균 경락가. " + title,
+        }) +
+        head("sub", "최고가 · 최저가", "최고 " + fmt(last.max) + " · 최저 " + fmt(last.min) + "원") +
+        trendLineChart(
+          points,
+          [
+            { key: "max", color: TREND_COLORS.max, width: 1.7, dash: "5 4" },
+            { key: "min", color: TREND_COLORS.min, width: 1.7, dash: "5 4" },
+          ],
+          { W: width, H: 104, padT: 8, showX: true, label: "날짜별 최고·최저 경락가" }
+        )
+      );
+    }
+
+    function trendSummaryHtml(points) {
+      if (!points.length) return "";
+      const last = points[points.length - 1];
+      const prev = points.length > 1 ? points[points.length - 2] : null;
+      const first = points[0];
+      const cells = [];
+      cells.push(`<div class="ts-item"><div class="ts-lab">최근 거래일 평균 (${mmddOf(last.ymd)})</div><div class="ts-val">${fmt(last.avg)}원</div></div>`);
+      if (prev) {
+        const d = last.avg - prev.avg;
+        cells.push(`<div class="ts-item"><div class="ts-lab">바로 전 거래일(${mmddOf(prev.ymd)})보다</div><div class="ts-val ${d > 0 ? "up" : d < 0 ? "down" : "flat"}">${d > 0 ? "▲" : d < 0 ? "▼" : "―"} ${fmt(Math.abs(d))}원${pctOfBase(d, prev.avg)}</div></div>`);
+      }
+      if (first && first.ymd !== last.ymd) {
+        const d = last.avg - first.avg;
+        cells.push(`<div class="ts-item"><div class="ts-lab">기간 처음(${mmddOf(first.ymd)})보다</div><div class="ts-val ${d > 0 ? "up" : d < 0 ? "down" : "flat"}">${d > 0 ? "▲" : d < 0 ? "▼" : "―"} ${fmt(Math.abs(d))}원${pctOfBase(d, first.avg)}</div></div>`);
+      }
+      const hiP = points.reduce((a, b) => (b.avg > a.avg ? b : a), points[0]);
+      const loP = points.reduce((a, b) => (b.avg < a.avg ? b : a), points[0]);
+      cells.push(`<div class="ts-item"><div class="ts-lab">기간 중 가장 비쌌던 날</div><div class="ts-val">${mmddOf(hiP.ymd)} · ${fmt(hiP.avg)}원</div></div>`);
+      cells.push(`<div class="ts-item"><div class="ts-lab">기간 중 가장 쌌던 날</div><div class="ts-val">${mmddOf(loP.ymd)} · ${fmt(loP.avg)}원</div></div>`);
+      return cells.join("");
+    }
+
+    function trendTableHtml(points) {
+      const head = '<thead><tr><th>날짜</th><th class="num">평균</th><th class="num">최고</th><th class="num">최저</th><th class="num">건수</th></tr></thead>';
+      const body = points
+        .slice()
+        .reverse()
+        .map((p) => `<tr><td>${mmddOf(p.ymd)}</td><td class="num">${fmt(p.avg)}</td><td class="num">${fmt(p.max)}</td><td class="num">${fmt(p.min)}</td><td class="num">${fmt(p.count)}</td></tr>`)
+        .join("");
+      return `<table class="mini-table">${head}<tbody>${body}</tbody></table>`;
+    }
+
+    // 탭·분석 버튼 연결
+    (function setupAnalysisUi() {
+      const tabs = document.getElementById("resultTabs");
+      if (tabs) {
+        tabs.addEventListener("click", (e) => {
+          const btn = e.target.closest(".tab");
+          if (btn) setResultTab(btn.dataset.tab);
+        });
+        // 키보드 좌우 화살표로 탭을 옮길 수 있게
+        tabs.addEventListener("keydown", (e) => {
+          if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+          const next = resultTab === TAB_ANALYSIS ? TAB_LIST : TAB_ANALYSIS;
+          e.preventDefault();
+          setResultTab(next);
+          const el = document.getElementById(next === TAB_ANALYSIS ? "tabAnalysis" : "tabList");
+          if (el) el.focus();
+        });
+      }
+      const view = document.getElementById("analysisView");
+      if (!view) return;
+      view.addEventListener("click", (e) => {
+        const bd = e.target.closest(".an-chip[data-bd]");
+        if (bd) {
+          const next = bd.dataset.bd === "corp" ? "corp" : "market";
+          if (next !== bdMode) {
+            bdMode = next;
+            bdExpanded = false;
+            paintBreakdownChips();
+            paintBreakdown();
+          }
+          return;
+        }
+        const rg = e.target.closest(".an-chip[data-range]");
+        if (rg) {
+          const want = Number(rg.dataset.range) === 30 ? 30 : 7;
+          if (want !== trendRange || !trend) loadTrend(want);
+          return;
+        }
+        if (e.target.closest("#bdMore")) {
+          bdExpanded = !bdExpanded;
+          paintBreakdown();
+        }
+      });
+      // 화면 폭이 바뀌면(폰 가로/세로, 창 크기) 그래프를 그 폭에 맞춰 다시 그립니다.
+      let rzTimer = 0;
+      window.addEventListener("resize", () => {
+        if (rzTimer) clearTimeout(rzTimer);
+        rzTimer = setTimeout(() => {
+          rzTimer = 0;
+          if (resultTab === TAB_ANALYSIS) paintTrend();
+        }, 200);
+      });
+    })();
     document.getElementById("searchBtn").addEventListener("click", loadPrices);
     document.getElementById("retryBtn").addEventListener("click", loadPrices);
     itemInput.addEventListener("keydown", (e) => { if (e.key === "Enter") loadPrices(); });
@@ -3073,6 +4023,8 @@
       paintSpecBar(); // '전체'·규격 칩 중 눌린 것에 표시를 옮깁니다
       paintSummary(lastItem);
       paintRows();
+      // 가격 분석을 보고 있었다면 규격에 맞춰 ①②③을 다시 그립니다(이미 받은 자료라 서버를 부르지 않음).
+      if (resultTab === TAB_ANALYSIS) paintAnalysis();
     });
 
     // ── 선택한 행 복사 (엑셀 TSV · 텍스트) ──────────────────────
