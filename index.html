@@ -1746,6 +1746,10 @@
     // 바로 보이도록 가장 앞에 둡니다.
     //
     // 표의 모든 열을 누르면 오름차순(▲) ↔ 내림차순(▼)으로 바뀝니다.
+    // 다만 열을 '처음' 누를 때는 그 열에 자연스러운 방향부터 보여 줍니다.
+    // 물량·경락가(숫자)와 경락시각(시각)은 큰 값·최신이 먼저 오는 내림차순(▼),
+    // 품목·규격·시장·산지·법인(글자)은 가나다순 오름차순(▲)부터입니다.
+    // (최고가·최대 물량을 보려고 두 번 누르지 않아도 되게 한 것입니다.)
     // 숫자 열(물량·경락가)은 숫자로, 시각 열은 숫자로 바꾼 시각값으로,
     // 나머지 문자열 열은 한국어 기준(localeCompare)으로 정렬합니다.
     // 빈 값(null·""·"-")은 정렬 방향과 상관없이 항상 맨 뒤로 보냅니다.
@@ -1817,6 +1821,24 @@
 
     let sortKey = "time";
     let sortDir = "desc"; // 처음 화면은 지금처럼 최신 경락부터(내림차순)
+    // 처음 화면의 정렬은 아직 사용자가 누른 것이 아닙니다. 그래서 경락시각을 처음 누르면
+    // 이미 내림차순(▼)이므로 그대로 두고, 한 번 더 눌러야 오름차순(▲)으로 바뀝니다.
+    let sortTouched = false;
+
+    // 열을 '처음' 눌렀을 때 먼저 보여 줄 방향.
+    function firstSortDirFor(key) {
+      const col = COLUMNS.find((c) => c.key === key);
+      return col && (col.type === "num" || col.type === "time") ? "desc" : "asc";
+    }
+
+    // 안내 문구용: 그 열을 처음 누르면 어느 순서로 보이는지
+    function firstSortHintFor(key) {
+      const col = COLUMNS.find((c) => c.key === key);
+      if (!col) return "오름차순";
+      if (col.type === "num") return "큰 값부터 내림차순";
+      if (col.type === "time") return "최신 시각부터 내림차순";
+      return "가나다순 오름차순";
+    }
 
     // ── 열 너비 조절 (엑셀시트처럼 드래그 · 두 번 눌러 자동 맞춤) ──────
     // 1) 각 열 머리글 오른쪽 경계의 손잡이를 마우스나 손가락으로 끌면 그 열만 늘고 줄어듭니다.
@@ -2117,7 +2139,7 @@
         const label = th.childNodes[0] ? th.childNodes[0].textContent.trim() : "";
         th.title = active
           ? `${label} ${sortDir === "asc" ? "오름" : "내림"}차순 정렬됨 · 누르면 ${sortDir === "asc" ? "내림" : "오름"}차순`
-          : `${label} 열을 누르면 오름차순 정렬`;
+          : `${label} 열을 누르면 ${firstSortHintFor(th.dataset.key)}`;
       });
     }
 
@@ -2164,12 +2186,16 @@
 
     function applySortKey(key) {
       if (!COLUMNS.some((c) => c.key === key)) return;
-      if (sortKey === key) {
+      if (sortKey === key && sortTouched) {
+        // 같은 열을 다시 누르면 방향이 뒤집힙니다(내림 ↔ 오름).
         sortDir = sortDir === "asc" ? "desc" : "asc";
       } else {
+        // 처음 누른 열은 그 열에 자연스러운 방향부터.
+        // 물량·경락가·경락시각은 큰 값·최신부터(내림차순), 글자 열은 가나다순.
         sortKey = key;
-        sortDir = "asc"; // 다른 열을 처음 누르면 오름차순부터
+        sortDir = firstSortDirFor(key);
       }
+      sortTouched = true;
       paintRows();
     }
 
