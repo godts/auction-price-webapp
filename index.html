@@ -1262,6 +1262,8 @@
     const RECENT_ITEMS_KEY = "auctionPrice.recentItems.v1";
     const RECENT_ITEMS_MAX = 5;
     let recentItems = readRecentItems();
+    // 앱을 열 때 저장된 조건을 되살려 하는 자동 조회인지(그때는 최근 검색에 올리지 않음)
+    let bootRestore = false;
 
     function readRecentItems() {
       try {
@@ -2363,8 +2365,11 @@
       }
 
       // 실제로 조회하는 품목은 '최근 검색한 품목'에 맨 앞으로 남깁니다.
-      // (검색 단추·Enter·칩·시장/산지 변경 등 어느 경로로 조회해도 이곳을 지나갑니다.)
-      if (cond.item) addRecentItem(cond.item);
+      // (검색 단추·Enter·칩·시장/산지 변경 등 어느 경로로 조회해도 이곳을 지나갑니다.
+      //  단, 앱을 열며 저장된 조건을 되살려 하는 자동 조회는 '검색'이 아니므로 건너뜁니다.)
+      const fromBootRestore = bootRestore;
+      bootRestore = false;
+      if (cond.item && !fromBootRestore) addRecentItem(cond.item);
 
       // 조회 시작 — 화면에는 아무 안내도 띄우지 않고 기다립니다(실패할 때만 알립니다).
       // 이전에 낸 요청은 버립니다(느린 응답이 최신 결과를 덮어쓰지 않게).
@@ -3305,8 +3310,10 @@
 
     // 앱을 다시 열면 마지막으로 보던 검색조건(품목·산지·도매시장)을 그대로 되살려 바로 조회합니다.
     // 조건을 모두 지우고 대기 상태로 두었던 경우에는 저장된 조건이 비어 있어 그대로 대기 화면입니다.
+    // 다만 되살린 조건으로 자동 조회하는 것은 방금 '검색한 것'이 아니므로, 그 품목을 최근 검색에
+    // 다시 올리지는 않습니다(×로 지운 품목이 새로고침만으로 칩에 되살아나지 않게).
     paintRecentItems();
-    restoreLastCond();
+    bootRestore = restoreLastCond();
     loadPrices();
   </script>
 </body>
