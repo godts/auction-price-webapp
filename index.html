@@ -1165,6 +1165,9 @@
       .tab { min-height: 50px; font-size: 16px; }
       .an-card { padding: 12px 10px 14px; }
       .an-title { font-size: 18px; }
+      /* 7일·1개월·5개년 칩 세 개가 360px에서도 한 줄에 들어가게 여백만 줄입니다 */
+      .an-switch { gap: 6px; }
+      .an-chip { padding: 9px 12px; }
       .hist { height: 168px; gap: 3px; }
       .hist-val { font-size: 11.5px; }
       .hist-x { font-size: 10.5px; }
@@ -1382,13 +1385,14 @@
 
         <section class="an-card" aria-labelledby="anTrendTitle">
           <h2 class="an-title" id="anTrendTitle">③ 날짜별 시세 추이</h2>
-          <p class="an-desc">날짜별로 따로 받아 오면서 그래프가 채워집니다. 휴장일(일요일·공휴일)은 건너뜁니다.</p>
+          <p class="an-desc" id="trendDesc">날짜별로 따로 받아 오면서 그래프가 채워집니다. 휴장일(일요일·공휴일)은 건너뜁니다.</p>
           <div class="an-switch" role="group" aria-label="기간 고르기">
             <button type="button" class="an-chip active" data-range="7" aria-pressed="true">최근 7일</button>
             <button type="button" class="an-chip" data-range="30" aria-pressed="false">최근 1개월</button>
+            <button type="button" class="an-chip" data-range="5y" aria-pressed="false">최근 5개년</button>
           </div>
           <p class="trend-status" id="trendStatus" role="status" aria-live="polite"></p>
-          <div class="trend-legend" aria-hidden="true">
+          <div class="trend-legend" id="trendLegend" aria-hidden="true">
             <span class="lg"><span class="sw" style="background:#1f7a4c"></span>평균가</span>
             <span class="lg"><span class="sw" style="background:#d97706"></span>최고가</span>
             <span class="lg"><span class="sw" style="background:#2f6fa8"></span>최저가</span>
@@ -3268,7 +3272,7 @@
         if (!lastRows.length) setResultTab(TAB_LIST);
         else {
           paintAnalysis();
-          loadTrend(trendRange);
+          openTrend();
         }
       }
     }
@@ -3307,10 +3311,16 @@
       }
       if (isA) {
         paintAnalysis();          // ①② — 지금 자료로 바로
-        loadTrend(trendRange);    // ③ — 분석창을 열 때 처음 한 번
+        openTrend();              // ③ — 분석창을 열 때 처음 한 번
       } else {
         cancelTrend();            // 분석창을 닫으면 날짜별 조회를 멈춥니다
       }
+    }
+
+    // ③은 지금 고른 보기(7일·1개월 / 최근 5개년)에 따라 다시 받습니다.
+    function openTrend() {
+      if (trendMode === "years") loadYearly();
+      else loadTrend(trendRange);
     }
 
     // 내역이 없으면(대기·0건) 분석할 것이 없으므로 탭을 감춥니다.
@@ -3496,9 +3506,16 @@
     const TREND_CONCURRENCY = 4;
     const TREND_TIMEOUT_MS = 20000;
     const TREND_COLORS = { avg: "#1f7a4c", max: "#d97706", min: "#2f6fa8" };
+    // 5개년 비교 — 한 해에 "같은 시기"로 볼 날짜 폭(±일). 올해 포함 최근 5년.
+    const YEARLY_YEARS = 5;
+    const YEARLY_SPAN = 3;
+    const YEARLY_CACHE = new Map(); // `${기준조건}|${날짜}` → 그날 집계 행
+    const YEARLY_CACHE_MAX = 120;
     let trendRange = 7;
     let trendSeq = 0;
     let trend = null;
+    let trendMode = "days";   // days = 7일·1개월, years = 최근 5개년
+    let yearly = null;
 
     function sundayOf(ymd) {
       const t = Date.parse(`${ymd.slice(0, 4)}-${ymd.slice(4, 6)}-${ymd.slice(6, 8)}T00:00:00Z`);
@@ -3543,7 +3560,11 @@
       if (trend && trend.controller) {
         try { trend.controller.abort(); } catch (_) {}
       }
+      if (yearly && yearly.controller) {
+        try { yearly.controller.abort(); } catch (_) {}
+      }
       if (trend) trend.loading = false;
+      if (yearly) yearly.loading = false;
     }
     async function fetchDateRows(ymd, cond, signal) {
       const params = new URLSearchParams({
@@ -3562,13 +3583,19 @@
     function paintTrendChips() {
       const chips = document.querySelectorAll("#analysisView .an-chip[data-range]");
       Array.prototype.forEach.call(chips, (b) => {
-        const on = Number(b.dataset.range) === trendRange;
+        const v = b.dataset.range;
+        const on = v === "5y" ? trendMode === "years" : trendMode === "days" && Number(v) === trendRange;
         b.classList.toggle("active", on);
         b.setAttribute("aria-pressed", String(on));
       });
     }
 
     function loadTrend(range) {
+      if (range === "5y") {
+        loadYearly();
+        return;
+      }
+      trendMode = "days";
       const want = Number(range) === 30 ? 30 : 7;
       trendRange = want;
       paintTrendChips();
@@ -3644,6 +3671,161 @@
         .catch(() => {});
     }
 
+    // ── 최근 5개년 (2026-12-07 추가) ─────────────────────────────
+    // 1차 실시간 원천은 최근 한 달만 보관해서 1년 전을 볼 수 없습니다. 그래서 5개년 비교는
+    // 정산(마감) 자료를 주는 /api/history로 날짜별로 부릅니다(날짜 1개 = API 1번, 안에서
+    // 32개 시장을 모아 둡니다). 과거 연도는 바뀌지 않아 엣지 캐시에 7일 담깁니다.
+    // 기간은 '선택한 날짜의 같은 시기' — 같은 월·일에서 앞뒤 3일(일요일·미래 날짜는 건너뜀).
+    function yearDatesOf(baseYmd) {
+      const y = Number(baseYmd.slice(0, 4));
+      const today = todayYmd();
+      const out = [];
+      // 기준일(±0)을 먼저, 그다음 앞뒤 1일·2일·3일 순서로 부릅니다.
+      // 그래야 다섯 해의 기준일 값이 먼저 차서, 기다리는 동안에도 모든 해가 보입니다.
+      for (let d = 0; d <= YEARLY_SPAN; d += 1) {
+        const offs = d === 0 ? [0] : [-d, d];
+        offs.forEach((off) => {
+          for (let i = 0; i < YEARLY_YEARS; i += 1) {
+            const ymd = shiftYmd(`${y - i}${baseYmd.slice(4)}`, off);
+            if (ymd > today) continue;      // 아직 오지 않은 날은 부르지 않습니다
+            if (sundayOf(ymd)) continue;    // 일요일은 전국 도매시장 휴장
+            // 해 넘김(12/30 ±3일)에서도 그 날짜가 '어느 해의 같은 시기'인지 함께 담아 둡니다.
+            out.push({ ymd, year: String(y - i) });
+          }
+        });
+      }
+      return out;
+    }
+
+    async function fetchHistoryRows(ymd, cond, signal) {
+      const params = new URLSearchParams({
+        date: ymd,
+        item: cond.item,
+        origin: cond.origin || "",
+      });
+      const res = await fetch(`/api/history?${params.toString()}`, signal ? { signal } : undefined);
+      if (!res.ok) throw new Error(`http_${res.status}`);
+      const json = await res.json();
+      if (!Array.isArray(json.rows)) throw new Error("shape");
+      return json.rows;
+    }
+
+    function loadYearly() {
+      trendMode = "years";
+      paintTrendChips();
+      const cond = trendCondNow();
+      if ((!cond.item && !cond.origin) || !cond.date || cond.date.length !== 8) {
+        cancelTrend();
+        yearly = null;
+        trend = null;
+        paintTrend();
+        return;
+      }
+      cancelTrend();
+      const seq = trendSeq;
+      let controller = null;
+      try { controller = new AbortController(); } catch (_) {}
+      const sig = trendSigOf(cond);
+      const dates = yearDatesOf(cond.date);
+      const yearOf = new Map(dates.map((d) => [d.ymd, d.year]));
+      yearly = { seq, sig, cond, dates, yearOf, byDate: new Map(), done: 0, failed: 0, loading: true, controller };
+      paintTrend();
+      let next = 0;
+      const worker = async () => {
+        for (;;) {
+          if (seq !== trendSeq || !yearly) return;
+          const i = next;
+          next += 1;
+          if (i >= dates.length) return;
+          const ymd = dates[i].ymd;
+          const key = `${sig}|${ymd}`;
+          let rows = YEARLY_CACHE.get(key);
+          if (!rows) {
+            for (let attempt = 0; attempt < 2; attempt += 1) {
+              try {
+                rows = await fetchHistoryRows(ymd, cond, controller ? dateSignal(controller.signal) : undefined);
+                break;
+              } catch (err) {
+                if (err && err.name === "AbortError") return;
+                rows = null;
+                if (attempt === 0) await new Promise((r) => setTimeout(r, 400));
+              }
+            }
+            if (rows) {
+              if (YEARLY_CACHE.size >= YEARLY_CACHE_MAX) YEARLY_CACHE.delete(YEARLY_CACHE.keys().next().value);
+              YEARLY_CACHE.set(key, rows);
+            }
+          }
+          if (seq !== trendSeq || !yearly) return;
+          yearly.done += 1;
+          if (rows) yearly.byDate.set(ymd, rows);
+          else yearly.failed += 1;
+          paintTrend();
+        }
+      };
+      const n = Math.min(TREND_CONCURRENCY + 1, dates.length);
+      const jobs = [];
+      for (let k = 0; k < n; k += 1) jobs.push(worker());
+      Promise.all(jobs)
+        .then(() => {
+          if (seq === trendSeq && yearly) {
+            yearly.loading = false;
+            paintTrend();
+          }
+        })
+        .catch(() => {});
+    }
+
+    // 날짜별 집계 행 → 연도별 {평균·최고·최저·물량·거래일}
+    // 정산 자료는 '시장·법인·규격·등급·산지' 묶음별 평균이라, 합칠 때는 물량으로 가중평균을 냅니다.
+    function yearlyPoints() {
+      if (!yearly) return [];
+      const map = new Map();
+      yearly.dates.forEach((entry) => {
+        const ymd = entry.ymd;
+        const rows = yearly.byDate.get(ymd);
+        if (!rows || !rows.length) return;
+        let list = yearly.cond.origin ? rows.filter((r) => originMatches(r.sanname, yearly.cond.origin)) : rows;
+        if (selectedStd) list = list.filter((r) => specKeyOf(r.std) === selectedStd);
+        let amt = 0;
+        let qty = 0;
+        let mx = 0;
+        let mn = Infinity;
+        list.forEach((r) => {
+          const q = Number(r.qty) || 0;
+          const c = Number(r.cost) || 0;
+          if (!(q > 0) || !(c > 0)) return;
+          amt += c * q;
+          qty += q;
+          const rmax = Number(r.costMax) || c;
+          const rmin = Number(r.costMin) || c;
+          if (rmax > mx) mx = rmax;
+          if (rmin < mn) mn = rmin;
+        });
+        if (!(qty > 0)) return;
+        const y = yearly.yearOf.get(ymd) || ymd.slice(0, 4);
+        const o = map.get(y) || { year: y, amt: 0, qty: 0, max: 0, min: Infinity, days: 0, groups: 0 };
+        o.amt += amt;
+        o.qty += qty;
+        o.days += 1;
+        o.groups += list.length;
+        if (mx > o.max) o.max = mx;
+        if (mn < o.min) o.min = mn;
+        map.set(y, o);
+      });
+      return Array.from(map.values())
+        .map((o) => ({
+          year: o.year,
+          avg: Math.round(o.amt / o.qty),
+          max: o.max,
+          min: o.min === Infinity ? 0 : o.min,
+          qty: o.qty,
+          days: o.days,
+          groups: o.groups,
+        }))
+        .sort((a, b) => a.year.localeCompare(b.year));
+    }
+
     // 받아 둔 날짜별 행 → 날짜별 {평균·최고·최저} — 규격 칩·이상치 제외 기준은 화면 그대로
     function trendPoints() {
       if (!trend) return [];
@@ -3679,6 +3861,11 @@
     }
 
     function paintTrend() {
+      if (trendMode === "years") {
+        paintYearly();
+        return;
+      }
+      setTrendLegend(false);
       const statusEl = document.getElementById("trendStatus");
       const chartEl = document.getElementById("trendChart");
       const sumEl = document.getElementById("trendSummary");
@@ -3841,6 +4028,145 @@
       return `<table class="mini-table">${head}<tbody>${body}</tbody></table>`;
     }
 
+    // ── ③-b 최근 5개년 — 연도별 줄·최고~최저 띠 ───────────────────────
+    function setTrendLegend(yearlyMode) {
+      const el = document.getElementById("trendLegend");
+      if (!el) return;
+      el.innerHTML = yearlyMode
+        ? '<span class="lg"><span class="sw" style="background:#1f7a4c"></span>연도별 평균가</span><span class="lg"><span class="sw" style="background:#c9d9ed;height:10px;border-radius:2px"></span>그해 최고~최저 폭</span>'
+        : '<span class="lg"><span class="sw" style="background:#1f7a4c"></span>평균가</span><span class="lg"><span class="sw" style="background:#d97706"></span>최고가</span><span class="lg"><span class="sw" style="background:#2f6fa8"></span>최저가</span>';
+    }
+
+    function paintYearly() {
+      const statusEl = document.getElementById("trendStatus");
+      const chartEl = document.getElementById("trendChart");
+      const sumEl = document.getElementById("trendSummary");
+      const tableEl = document.getElementById("trendTable");
+      const sumHead = document.getElementById("trendTableSum");
+      if (!statusEl || !chartEl) return;
+      setTrendLegend(true);
+      if (!yearly) {
+        statusEl.textContent = "";
+        chartEl.innerHTML = '<p class="an-empty">품목을 검색하면 최근 5개년 같은 시기 시세가 나옵니다.</p>';
+        if (sumEl) sumEl.innerHTML = "";
+        if (tableEl) tableEl.innerHTML = "";
+        if (sumHead) sumHead.textContent = "연도별 숫자 보기";
+        return;
+      }
+      const points = yearlyPoints();
+      const years = Array.from(new Set(yearly.dates.map((d) => d.year))).sort();
+      const bits = [`${mmddOf(yearly.cond.date)} 앞뒤 ${YEARLY_SPAN}일 같은 시기 · ${years[0]}~${years[years.length - 1]}년`];
+      if (yearly.loading) bits.push(`받는 중 (${yearly.done}/${yearly.dates.length}일)`);
+      else bits.push(`자료 있는 해 ${fmt(points.length)}개`);
+      if (yearly.failed && !yearly.loading) bits.push(`받지 못한 날 ${fmt(yearly.failed)}일`);
+      const multiSpec = selectedStd ? false : specGroups(lastRows).length > 1;
+      statusEl.textContent = bits.join(" · ") + (multiSpec ? " · 규격 전체(여러 규격 섞임)" : selectedStd ? ` · ${selectedStd} 규격 기준` : "");
+      const chartW = Math.max(300, Math.min(640, Math.round(chartEl.clientWidth || 336)));
+      chartEl.innerHTML = points.length
+        ? yearlyChartHtml(points, chartW)
+        : `<p class="an-empty">${yearly.loading ? "그래프를 그리는 중입니다…" : "이 시기에 경락 내역이 없습니다."}</p>`;
+      if (sumEl) sumEl.innerHTML = yearlySummaryHtml(points);
+      if (tableEl) tableEl.innerHTML = points.length ? yearlyTableHtml(points) : "";
+      if (sumHead) sumHead.textContent = `연도별 숫자 보기 (${fmt(points.length)}년)`;
+    }
+
+    function yearlyChartHtml(points, width) {
+      const W = width;
+      const padL = 52;
+      const padR = 12;
+      const padT = 24;
+      const padB = 26;
+      const H = 214;
+      const gw = W - padL - padR;
+      const gh = H - padT - padB;
+      const vals = [];
+      points.forEach((p) => { vals.push(p.avg, p.max, p.min); });
+      let lo = Math.min.apply(null, vals);
+      let hi = Math.max.apply(null, vals);
+      if (!(hi > lo)) hi = lo + 1000;
+      const pv = (hi - lo) * 0.2;
+      lo = Math.max(0, lo - pv);
+      hi += pv;
+      const yOf = (v) => padT + gh - ((v - lo) / (hi - lo)) * gh;
+      const xOf = (i) => (points.length <= 1 ? padL + gw / 2 : padL + (gw * i) / (points.length - 1));
+      const el = [];
+      [lo, (lo + hi) / 2, hi].forEach((v) => {
+        const y = yOf(v).toFixed(1);
+        el.push('<line x1="' + padL + '" y1="' + y + '" x2="' + (W - padR) + '" y2="' + y + '" stroke="#e8eee9" stroke-width="1" />');
+        el.push('<text x="' + (padL - 6) + '" y="' + (yOf(v) + 3.5).toFixed(1) + '" text-anchor="end" font-size="10.5" fill="#7c8a80" font-variant-numeric="tabular-nums">' + fmt(Math.round(v / 100) * 100) + '</text>');
+      });
+      // 그해 최고~최저 폭을 얇은 띠로 이어 그립니다.
+      if (points.length > 1) {
+        const top = points.map((p, i) => `${i ? "L" : "M"}${xOf(i).toFixed(1)},${yOf(p.max).toFixed(1)}`).join(" ");
+        const bot = points
+          .slice()
+          .reverse()
+          .map((p) => {
+            const i = points.indexOf(p);
+            return `L${xOf(i).toFixed(1)},${yOf(p.min).toFixed(1)}`;
+          })
+          .join(" ");
+        el.push(`<path d="${top} ${bot} Z" fill="#dbe7f4" fill-opacity="0.75" stroke="none" />`);
+      }
+      const line = points.map((p, i) => `${i ? "L" : "M"}${xOf(i).toFixed(1)},${yOf(p.avg).toFixed(1)}`).join(" ");
+      el.push(`<path d="${line}" fill="none" stroke="${TREND_COLORS.avg}" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round" />`);
+      points.forEach((p, i) => {
+        const x = xOf(i).toFixed(1);
+        const cy = yOf(p.avg).toFixed(1);
+        // 첫·마지막 해의 숫자가 그림 밖으로 잘리지 않게 글자 기준점을 바꿉니다.
+        const anchor = i === 0 && points.length > 1 ? "start" : i === points.length - 1 && points.length > 1 ? "end" : "middle";
+        const lx = (xOf(i) + (anchor === "start" ? 1 : anchor === "end" ? -1 : 0)).toFixed(1);
+        el.push(`<circle cx="${x}" cy="${cy}" r="4" fill="#fff" stroke="${TREND_COLORS.avg}" stroke-width="2.4" />`);
+        el.push(`<text x="${lx}" y="${(yOf(p.avg) - 9).toFixed(1)}" text-anchor="${anchor}" font-size="10.5" font-weight="700" fill="#25402f" font-variant-numeric="tabular-nums">${fmt(p.avg)}</text>`);
+        el.push(`<text x="${lx}" y="${H - 8}" text-anchor="${anchor}" font-size="11.5" font-weight="700" fill="#3a4a3f">${p.year}</text>`);
+      });
+      const title = points.map((p) => `${p.year}년 ${fmt(p.avg)}원`).join(", ");
+      return '<svg viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="xMidYMid meet" role="img" aria-label="' + esc(`연도별 평균 경락가. ${title}`) + '">' + el.join("") + "</svg>";
+    }
+
+    function yearlySummaryHtml(points) {
+      if (!points.length) return "";
+      const last = points[points.length - 1];
+      const prev = points.length > 1 ? points[points.length - 2] : null;
+      const mean = Math.round(points.reduce((s, p) => s + p.avg, 0) / points.length);
+      const cells = [];
+      cells.push(`<div class="ts-item"><div class="ts-lab">${last.year}년 같은 시기 평균</div><div class="ts-val">${fmt(last.avg)}원</div></div>`);
+      if (prev) {
+        const d = last.avg - prev.avg;
+        cells.push(`<div class="ts-item"><div class="ts-lab">작년(${prev.year}) 같은 시기보다</div><div class="ts-val ${d > 0 ? "up" : d < 0 ? "down" : "flat"}">${d > 0 ? "▲" : d < 0 ? "▼" : "―"} ${fmt(Math.abs(d))}원${pctOfBase(d, prev.avg)}</div></div>`);
+      } else {
+        cells.push(`<div class="ts-item"><div class="ts-lab">작년 같은 시기</div><div class="ts-val flat">자료 없음</div></div>`);
+      }
+      const dm = last.avg - mean;
+      cells.push(`<div class="ts-item"><div class="ts-lab">최근 ${points.length}년 평균(${fmt(mean)}원)보다</div><div class="ts-val ${dm > 0 ? "up" : dm < 0 ? "down" : "flat"}">${dm > 0 ? "▲" : dm < 0 ? "▼" : "―"} ${fmt(Math.abs(dm))}원${pctOfBase(dm, mean)}</div></div>`);
+      const hiP = points.reduce((a, b) => (b.avg > a.avg ? b : a), points[0]);
+      const loP = points.reduce((a, b) => (b.avg < a.avg ? b : a), points[0]);
+      cells.push(`<div class="ts-item"><div class="ts-lab">가장 비쌌던 해 / 쌌던 해</div><div class="ts-val">${hiP.year} ${fmt(hiP.avg)}원 / ${loP.year} ${fmt(loP.avg)}원</div></div>`);
+      return cells.join("");
+    }
+
+    function yearlyTableHtml(points) {
+      const head = '<thead><tr><th>연도</th><th class="num">평균</th><th class="num">최고</th><th class="num">최저</th><th class="num">거래일</th><th class="num">작년 대비</th></tr></thead>';
+      const body = points
+        .slice()
+        .reverse()
+        .map((p, k, arr) => {
+          const prev = arr[k + 1] || null; // 뒤집어 그렸으니 다음 줄이 지난해
+          let diff = '<span class="flat">―</span>';
+          if (prev) {
+            const d = p.avg - prev.avg;
+            diff = `<span class="${d > 0 ? "up" : d < 0 ? "down" : "flat"}">${d > 0 ? "▲" : d < 0 ? "▼" : "―"} ${fmt(Math.abs(d))}</span>`;
+          }
+          return `<tr><td>${p.year}</td><td class="num">${fmt(p.avg)}</td><td class="num">${fmt(p.max)}</td><td class="num">${fmt(p.min)}</td><td class="num">${fmt(p.days)}</td><td class="num">${diff}</td></tr>`;
+        })
+        .join("");
+      const last = points[points.length - 1];
+      const curYear = todayYmd().slice(0, 4);
+      const maxDays = points.reduce((a, p) => Math.max(a, p.days), 0);
+      const partialYear = last && last.year === curYear && last.days < maxDays;
+      return `<table class="mini-table">${head}<tbody>${body}</tbody></table><p class="an-desc" style="margin:8px 0 0">평균은 그해 같은 시기 거래를 물량으로 가중해 낸 값이고, 최고·최저는 그 기간에 실제로 난 값입니다. 단위는 상자 값입니다.${partialYear ? " 올해 칸은 아직 앞날이 남아 있어 거래일이 적습니다." : ""}</p>`;
+    }
+
     // 탭·분석 버튼 연결
     (function setupAnalysisUi() {
       const tabs = document.getElementById("resultTabs");
@@ -3875,8 +4201,13 @@
         }
         const rg = e.target.closest(".an-chip[data-range]");
         if (rg) {
-          const want = Number(rg.dataset.range) === 30 ? 30 : 7;
-          if (want !== trendRange || !trend) loadTrend(want);
+          const v = rg.dataset.range;
+          if (v === "5y") {
+            if (trendMode !== "years" || !yearly) loadYearly();
+            return;
+          }
+          const want = Number(v) === 30 ? 30 : 7;
+          if (trendMode !== "days" || want !== trendRange || !trend) loadTrend(want);
           return;
         }
         if (e.target.closest("#bdMore")) {
@@ -4264,6 +4595,22 @@
     // 조건을 모두 지우고 대기 상태로 두었던 경우에는 저장된 조건이 비어 있어 그대로 대기 화면입니다.
     // 다만 되살린 조건으로 자동 조회하는 것은 방금 '검색한 것'이 아니므로, 그 품목을 최근 검색에
     // 다시 올리지는 않습니다(×로 지운 품목이 새로고침만으로 칩에 되살아나지 않게).
+    // 새로고침·앱을 다시 열 때는 늘 '경락 내역' 탭부터 보여 줍니다(2026-12-07 요청).
+    // 탭 상태는 저장하지 않지만, 브라우저가 페이지를 되살릴 때(bfcache·PWA 재개)는
+    // 앞서 보던 화면의 자바스크립트 상태가 그대로 남아 가격 분석 탭이 열려 있었습니다.
+    // 그래서 첫 로드와 되살아난 순간 모두 내역 탭으로 되돌립니다.
+    function resetToList() {
+      trendMode = "days";
+      yearly = null;
+      trend = null;
+      setResultTab(TAB_LIST);
+    }
+    window.addEventListener("pageshow", (e) => {
+      if (e.persisted) resetToList();
+    });
+    document.addEventListener("resume", resetToList);
+    resetToList();
+
     paintRecentItems();
     bootRestore = restoreLastCond();
     loadPrices();
