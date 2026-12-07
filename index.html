@@ -3504,7 +3504,7 @@
     const TREND_CACHE = new Map(); // `${조건}|${날짜}` → 그날 응답 행(같은 날짜를 다시 부르지 않음)
     const TREND_CACHE_MAX = 90;
     const TREND_CONCURRENCY = 4;
-    const TREND_TIMEOUT_MS = 20000;
+    const TREND_TIMEOUT_MS = 25000;
     const TREND_COLORS = { avg: "#1f7a4c", max: "#d97706", min: "#2f6fa8" };
     // 5개년 비교 — 한 해에 "같은 시기"로 볼 날짜 폭(±일). 올해 포함 최근 5년.
     const YEARLY_YEARS = 5;
@@ -3702,12 +3702,17 @@
         date: ymd,
         item: cond.item,
         origin: cond.origin || "",
+        // 산지를 고른 경우에는 7일·1개월 보기와 같게 시장을 원천에 걸지 않고,
+        // 받은 뒤 화면에서 건너뜁니다(산지 안에서 시장을 골라 보는 경우).
+        market: cond.origin ? "" : cond.market || "",
       });
       const res = await fetch(`/api/history?${params.toString()}`, signal ? { signal } : undefined);
       if (!res.ok) throw new Error(`http_${res.status}`);
       const json = await res.json();
       if (!Array.isArray(json.rows)) throw new Error("shape");
-      return json.rows;
+      // partial = 32개 시장 중 일부만 돌고 끝난 응답(느린 시장이 남은 시간을 먹은 경우).
+      // 그대로 쓰면 해마다 빠진 시장이 달라져 비교 수치가 흔들리므로 한 번 더 받습니다.
+      return { rows: json.rows, partial: !!json.partial };
     }
 
     function loadYearly() {
@@ -3741,16 +3746,22 @@
           const key = `${sig}|${ymd}`;
           let rows = YEARLY_CACHE.get(key);
           if (!rows) {
+            let best = null;
+            let complete = false;
             for (let attempt = 0; attempt < 2; attempt += 1) {
               try {
-                rows = await fetchHistoryRows(ymd, cond, controller ? dateSignal(controller.signal) : undefined);
-                break;
+                const got = await fetchHistoryRows(ymd, cond, controller ? dateSignal(controller.signal) : undefined);
+                best = got.rows;
+                complete = !got.partial;
+                if (complete) break; // 시장 32곳을 다 돌았다면 이 값을 씁니다
               } catch (err) {
                 if (err && err.name === "AbortError") return;
-                rows = null;
                 if (attempt === 0) await new Promise((r) => setTimeout(r, 400));
               }
             }
+            // 일부 시장만 받은 날은 다른 해와 조건이 달라지므로 넣지 않습니다
+            // (빠진 곳이 해마다 달라 평균이 흔들리는 것을 막고, '받지 못한 날'로 셉니다).
+            rows = complete ? best : null;
             if (rows) {
               if (YEARLY_CACHE.size >= YEARLY_CACHE_MAX) YEARLY_CACHE.delete(YEARLY_CACHE.keys().next().value);
               YEARLY_CACHE.set(key, rows);
@@ -3786,6 +3797,7 @@
         const rows = yearly.byDate.get(ymd);
         if (!rows || !rows.length) return;
         let list = yearly.cond.origin ? rows.filter((r) => originMatches(r.sanname, yearly.cond.origin)) : rows;
+        if (yearly.cond.market) list = list.filter((r) => marketMatches(r, yearly.cond.market));
         if (selectedStd) list = list.filter((r) => specKeyOf(r.std) === selectedStd);
         let amt = 0;
         let qty = 0;

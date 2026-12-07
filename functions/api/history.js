@@ -15,7 +15,7 @@
 //   · 과거 연도 정산 자료는 바뀌지 않으므로 엣지 캐시에 7일 담아 둡니다(당일·어제는 10분).
 //
 // 응답 행은 /api/auction의 행과 비슷한 모양으로 돌려줍니다(화면이 같은 계산을 쓰도록).
-//   { sanname, whsalcd, whsalname, cmpname, smallname, std, qty, cost, costMax, costMin }
+//   { sanname, whsalcd, std, qty, cost, costMax, costMin }
 //   cost = 그 묶음의 평균 경락가(원/상자), qty = 상자 수.
 // 여러 묶음을 합칠 때는 **물량 가중평균**을 내야 하므로 qty를 함께 씁니다.
 
@@ -23,7 +23,7 @@ const MAFRA_BASE = "http://data.mafra.go.kr:7080/openapi";
 const SETTLE_GRID = "Grid_20240625000000000653_1"; // 도매시장 정산 가격 정보
 const PAGE_ROWS = 1000;
 const CONCURRENCY = 8;
-const BUDGET_MS = 14000; // 한 요청 전체에 걸어 두는 시간(화면은 20초에 끊습니다)
+const BUDGET_MS = 18000; // 한 요청 전체에 걸어 두는 시간(화면은 25초에 끊습니다)
 const CACHE_PATH = "__hist_cache";
 const TTL_SETTLED = 7 * 24 * 3600; // 지난 연도 정산 자료 — 바뀌지 않음
 const TTL_RECENT = 600; // 올해·어제 자료
@@ -178,7 +178,7 @@ async function fetchSettleDay(dateIso, marketCode, code, apiKey, opts) {
   const cache = edgeCache();
   const key = cache && o.origin
     ? cacheKeyRequest(o.origin, "day", {
-        v: "2", // 캐시 키 판올림(2026-12-07 캐시 TTL 규칙 변경)
+        v: "3", // 캐시 키 판올림(2026-12-07 행 항목 변경)
         date: dateIso,
         market: marketCode || "all",
         l: code.large,
@@ -220,12 +220,10 @@ async function fetchSettleDay(dateIso, marketCode, code, apiKey, opts) {
       if (!(qty > 0) || !(avg > 0)) continue;
       const max = Number(mafraText(block, "MAXAMT") || 0) || avg;
       const min = Number(mafraText(block, "MINAMT") || 0) || avg;
+      // 화면이 쓰는 값만 담습니다(전국 하루치가 수천 행이라 응답을 가볍게 유지).
       out.push({
         sanname: mafraText(block, "SANNAME"),
         whsalcd: mafraText(block, "WHSALCD") || m,
-        whsalname: mafraText(block, "WHSALNAME"),
-        cmpname: mafraText(block, "CMPNAME"),
-        smallname: mafraText(block, "SMALLNAME") || mafraText(block, "MIDNAME"),
         std: cleanStd(mafraText(block, "STD")),
         qty,
         cost: avg,
@@ -316,7 +314,7 @@ export async function onRequest(context) {
       markets: got.markets,
       partial: !!got.partial,
       source: "settle",
-      rows: market ? rows.filter((r) => !r.whsalcd || r.whsalcd === market) : rows,
+      rows,
     },
     200,
     ttlForDate(dateIso)
