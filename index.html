@@ -1075,6 +1075,12 @@
       line-height: 1.45;
       white-space: normal;
     }
+    /* 이상치 사유처럼 긴 설명을 띄울 때는 알약 모양을 풀어 여러 줄이 잘리지 않게 합니다. */
+    .toast.long {
+      border-radius: 14px;
+      text-align: left;
+      padding: 12px 16px;
+    }
     /* ── 하단 안내·의견 보내기 ────────────────────────────────
        화면 맨 아래에서 자료 출처를 밝히고, 잘못된 값·불편한 점을 카카오
        오픈채팅으로 바로 알릴 수 있게 합니다. 오른쪽 아래에 떠 있는
@@ -2069,6 +2075,7 @@
     function showToast(text, ms) {
       const t = document.getElementById("toast");
       if (!t) return;
+      t.classList.remove("long");
       t.textContent = text;
       t.style.display = "block";
       clearTimeout(showToast.timer);
@@ -2653,19 +2660,40 @@
         .replace(/"/g, "&quot;");
     }
 
-    // ── 이상치(자릿수·총액 입력 오타 의심) 판별 ──────────────────────
-    // 품목마다 가격대가 달라 고정 금액으로 자를 수 없습니다. 그래서 '같은 품목·같은 규격'의
-    // 지금 거래들 안에서 중앙값을 내어 비교합니다. 중앙값은 값 몇 개에 흔들리지 않아
-    // 255,000원 같은 값이 기준을 끌어올리지 않습니다.
-    //   · 같은 품목·규격 거래가 8건 이상일 때만 판정합니다(표본이 적으면 기준이 못 됩니다).
-    //   · 그 중앙값의 4배를 넘으면 이상치로 봅니다. 2026-11-28 딸기 검증:
-    //     255,000원(중앙값 25,000원의 10.2배)·185,000원(7.4배)·113,000원(5.4배)이 걸리고,
-    //     정상 최고가인 2kg 상자 54,000원·0.5kg 상자 21,000원은 걸리지 않았습니다.
-    //     쥬키니는 최고가(10kg 44,000원)가 중앙값의 1.6배라 한 건도 걸리지 않았습니다.
+    // ── 이상치(자릿수·총액·규격 무게 입력 오타 의심) 판별 ─────────────────
+    // 품목마다 가격대가 달라 고정 금액으로 자를 수 없습니다. 그래서 세 기준을 겹쳐 봅니다.
+    //
+    //   ① 1kg당 단가 — 규격(`4kg 상자`·`500g 팩`·`10.01kg 상자`)에서 무게를 읽어
+    //      모든 거래를 `경락가 ÷ kg`로 환산하고, 같은 품목(소분류)의 1kg당 단가 분포와
+    //      비교합니다. 규격 건수와 상관없이 총액 자릿수 오타를 잡습니다.
+    //      기준 = 1kg당 중앙값의 10배 또는 중앙값 + 8×MAD(1.4826 표준화) 중 큰 쪽.
+    //      10배로 넉넉히 잡은 이유(2026-12-09 실데이터 검증): 무·배추처럼 소포장과 대량 상자가
+    //      섞인 품목은 같은 품목 안에서도 1kg당 단가가 3~7배 벌어집니다(다발무 8kg 1,250원/kg
+    //      vs 222원/kg, 쌈배추 2kg 8,500원/kg vs 8kg 상자 2,700원/kg). 8배로도 감귤 3kg 28,000원
+    //      처럼 실제 프리미엄 가능성이 있는 한 건이 걸렸습니다. 반대로 배추 1kg 40,000원(중앙값의
+    //      160배)·딸기 1kg 255,000원(15배) 같은 자릿수 오타는 10배로도 확실히 걸립니다.
+    //
+    //   ② 특이 규격 — `41kg 상자 189,630원`처럼 1kg당 단가는 정상 범위여도, 그 무게로 들어온
+    //      거래가 2건 이하로 극소수이고, 주력 규격 무게(건수 중앙값)의 3배 이상이며, 상자 가격이
+    //      품목 전체 중앙값의 4배를 넘으면 규격 무게 오타(4kg→41kg)나 대량 묶음으로 봅니다.
+    //      무게 단위로 2건 이하를 요구해, 대파 10kg 봉지·시금치 8kg 상자처럼 무게가 커도 여러 건이
+    //      정상 거래되는 규격은 건드리지 않습니다(2026-12-09 검증: 냉이 41kg 1건만 걸림).
+    //
+    //   ③ (보조) 같은 품목·같은 규격의 상자 가격 기준 — 무게를 읽을 수 없는 규격(예: `20개 상자`)과
+    //      예전부터 잡아 온 자릿수 오타를 그대로 이어 갑니다. 표본이 8건 이상일 때만 보고,
+    //      중앙값의 4배를 넘으면서 동시에 Q3+3×IQR(사분위 울타리)도 넘어야 합니다. 중앙값 4배만
+    //      보면 저장배추 12kg 상자처럼 한 규격 안에 처분 물량(1,000원)이 대부분이고 정상 거래
+    //      (4,100원)가 섞인 경우에 정상 거래를 오탐했습니다(2026-12-09 배추 검증).
+    //
     //   · 등급 표기 (특)·(상)는 같은 규격으로 묶습니다(가격 차가 등급 안에서 2배 안쪽).
     //   · 낮은 쪽은 걸지 않습니다. 쥬키니 10kg 2,000원처럼 실제로 낮은 등급·처분 물량이 있어 오탐이 됩니다.
     const OUTLIER_FACTOR = 4;
     const OUTLIER_MIN_ROWS = 8;
+    const PERKG_FACTOR = 10;
+    const PERKG_MAD_K = 8;
+    const SPEC_MAX_ROWS = 2;
+    const SPEC_WEIGHT_RATIO = 3;
+    const SPEC_COST_FACTOR = 4;
 
     function median(values) {
       const a = values.filter((v) => Number.isFinite(v)).sort((x, y) => x - y);
@@ -2674,30 +2702,132 @@
       return a.length % 2 ? a[mid] : (a[mid - 1] + a[mid]) / 2;
     }
 
+    // 규격에서 무게(kg)를 읽습니다. `4kg 상자`→4, `500g 팩`→0.5, `10.01kg 상자`→10.01.
+    // 무게가 적히지 않은 규격(`20개 상자`)은 null을 돌려주고 보조 기준(③)으로만 봅니다.
+    function parseKgOf(std) {
+      const m = String(std || "").match(/(\d+(?:\.\d+)?)\s*(kg|g)(?![a-zA-Z])/i);
+      if (!m) return null;
+      const n = parseFloat(m[1]);
+      const kg = m[2].toLowerCase() === "g" ? n / 1000 : n;
+      return kg > 0 && kg < 5000 ? kg : null;
+    }
+
+    // 중앙값 절대편차 — 값 몇 개에 흔들리지 않는 퍼짐 정도
+    function madOf(values, base) {
+      const a = values.filter((v) => Number.isFinite(v));
+      if (!a.length || !(base > 0)) return 0;
+      return median(a.map((v) => Math.abs(v - base))) || 0;
+    }
+
+    // 사분위수 — p=0.25면 Q1, 0.75면 Q3
+    function quantileOf(values, p) {
+      const a = values.filter((v) => Number.isFinite(v)).sort((x, y) => x - y);
+      if (!a.length) return null;
+      const idx = (a.length - 1) * p;
+      const lo = Math.floor(idx);
+      const hi = Math.min(lo + 1, a.length - 1);
+      return a[lo] + (a[hi] - a[lo]) * (idx - lo);
+    }
+
     // 등급 표기 '(특)·(상)'를 빼고 비교하기 위한 규격 이름
     function specKeyOf(std) {
       return String(std || "").replace(/\([^)]*\)/g, "").replace(/\s+/g, " ").trim();
     }
 
     function markOutliers(rows) {
+      rows.forEach((r) => { r.outlier = null; });
+      const priced = [];
+      rows.forEach((r, i) => { if (Number(r.cost) > 0) priced.push(i); });
+      if (!priced.length) return;
+
+      // 규격에서 읽은 무게(kg)를 미리 한 번만 계산해 둡니다.
+      const kgOf = new Map();
+      priced.forEach((i) => {
+        const kg = parseKgOf(rows[i].std);
+        if (kg) kgOf.set(i, kg);
+      });
+
+      // ① 1kg당 단가 — 같은 품목(소분류) 안에서 중앙값·MAD로 봅니다.
+      const byName = new Map();
+      priced.forEach((i) => {
+        if (!kgOf.has(i)) return;
+        const key = String(rows[i].smallname || "");
+        if (!byName.has(key)) byName.set(key, []);
+        byName.get(key).push(i);
+      });
+      byName.forEach((idxs, name) => {
+        if (idxs.length < OUTLIER_MIN_ROWS) return;
+        const perKg = idxs.map((i) => Number(rows[i].cost) / kgOf.get(i));
+        const base = median(perKg);
+        if (!(base > 0)) return;
+        const sigma = madOf(perKg, base) * 1.4826;
+        const limit = Math.max(base * PERKG_FACTOR, base + PERKG_MAD_K * sigma);
+        idxs.forEach((i, k) => {
+          const pk = perKg[k];
+          if (pk <= limit) return;
+          rows[i].outlier = {
+            kind: "perkg",
+            perkg: pk,
+            base,
+            ratio: pk / base,
+            count: idxs.length,
+            group: name || "같은 품목",
+          };
+        });
+      });
+
+      // ② 특이 규격 — 무게가 주력에서 크게 벗어난데 그 무게로는 극소수만 거래되고,
+      //    상자 가격이 품목 중앙값의 몇 배인 경우.
+      const weights = priced.map((i) => kgOf.get(i)).filter((w) => w);
+      const domKg = weights.length ? median(weights) : null;
+      const medCost = median(priced.map((i) => Number(rows[i].cost)));
+      if (domKg > 0 && medCost > 0) {
+        const byWeight = new Map();
+        kgOf.forEach((w, i) => {
+          if (!byWeight.has(w)) byWeight.set(w, []);
+          byWeight.get(w).push(i);
+        });
+        byWeight.forEach((idxs, w) => {
+          if (idxs.length > SPEC_MAX_ROWS) return;
+          if (w < domKg * SPEC_WEIGHT_RATIO) return;
+          idxs.forEach((i) => {
+            if (rows[i].outlier) return; // ①에서 이미 걸린 값은 그 사유를 그대로 둡니다.
+            const cost = Number(rows[i].cost);
+            if (cost <= medCost * SPEC_COST_FACTOR) return;
+            rows[i].outlier = {
+              kind: "spec",
+              kg: w,
+              dom: domKg,
+              ratio: w / domKg,
+              count: idxs.length,
+              medCost,
+            };
+          });
+        });
+      }
+
+      // ③ 보조 — 같은 품목·규격 표본이 8건 이상일 때, 상자 가격 중앙값의 4배를 넘고
+      //    동시에 Q3+3×IQR 울타리도 넘는 값.
       const groups = new Map();
-      rows.forEach((r, i) => {
-        if (!(Number(r.cost) > 0)) return;
-        const key = `${r.smallname}·${specKeyOf(r.std)}`;
+      priced.forEach((i) => {
+        const key = `${rows[i].smallname}·${specKeyOf(rows[i].std)}`;
         if (!groups.has(key)) groups.set(key, []);
         groups.get(key).push(i);
       });
-
-      rows.forEach((r) => { r.outlier = null; });
-
       groups.forEach((idxs, key) => {
         if (idxs.length < OUTLIER_MIN_ROWS) return;
-        const base = median(idxs.map((i) => Number(rows[i].cost)));
+        const costs = idxs.map((i) => Number(rows[i].cost));
+        const base = median(costs);
         if (!(base > 0)) return;
+        const q1 = quantileOf(costs, 0.25) || 0;
+        const q3 = quantileOf(costs, 0.75) || 0;
+        const fence = q3 + 3 * (q3 - q1);
         idxs.forEach((i) => {
-          const ratio = Number(rows[i].cost) / base;
-          if (ratio > OUTLIER_FACTOR) {
-            rows[i].outlier = { ratio, base, group: key, count: idxs.length };
+          if (rows[i].outlier) return;
+          const cost = Number(rows[i].cost);
+          const ratio = cost / base;
+          if (ratio > OUTLIER_FACTOR && cost > fence) {
+            rows[i].outlier = { kind: "legacy", ratio, base, group: key, count: idxs.length };
           }
         });
       });
@@ -2706,7 +2836,13 @@
     function outlierTip(r) {
       const o = r.outlier;
       if (!o) return "";
-      return `이상치 의심: ${fmt(r.cost)}원 — 같은 품목·규격(${o.group}) ${fmt(o.count)}건의 중앙값 ${fmt(Math.round(o.base))}원의 ${o.ratio.toFixed(1)}배입니다. 자릿수나 총액을 잘못 넣은 값으로 보여 최고가·평균가 집계에서 뺐습니다(표에는 그대로 표시).`;
+      if (o.kind === "perkg") {
+        return `이상치 의심 — 1kg당 ${fmt(Math.round(o.perkg))}원으로, 같은 품목(${o.group}) 1kg당 중앙값 ${fmt(Math.round(o.base))}원의 ${o.ratio.toFixed(1)}배입니다. 총액 자릿수 오타로 보고 최고가·평균가 집계에서 뺐습니다(표에는 그대로).`;
+      }
+      if (o.kind === "spec") {
+        return `이상치 의심 — ${fmt(o.kg)}kg 규격이 주력 ${fmt(o.dom)}kg의 ${o.ratio.toFixed(1)}배인데 ${fmt(o.count)}건뿐이고, 상자 가격이 품목 중앙값 ${fmt(Math.round(o.medCost))}원의 ${(Number(r.cost) / o.medCost).toFixed(1)}배입니다. 규격 무게 오타(예: 4kg→41kg)로 보고 집계에서 뺐습니다(표에는 그대로).`;
+      }
+      return `이상치 의심 — 같은 품목·규격(${o.group}) ${fmt(o.count)}건 중앙값 ${fmt(Math.round(o.base))}원의 ${o.ratio.toFixed(1)}배입니다. 자릿수 오타로 보고 집계에서 뺐습니다(표에는 그대로).`;
     }
 
     // ── 조회 ────────────────────────────────────────────────────
@@ -4584,10 +4720,11 @@
       const tip = el.getAttribute("title");
       if (!tip) return;
       const t = document.getElementById("toast");
+      t.classList.add("long");
       t.textContent = tip;
       t.style.display = "block";
       clearTimeout(badgeTimer);
-      badgeTimer = setTimeout(() => (t.style.display = "none"), 4200);
+      badgeTimer = setTimeout(() => (t.style.display = "none"), 5200);
     }
     tbody.addEventListener("click", (e) => {
       const badge = e.target.closest(".outlier-badge");
