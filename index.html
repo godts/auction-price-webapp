@@ -506,6 +506,23 @@
     .spec-chip.active:active { background: var(--primary); }
     .spec-chip:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
     .spec-chip.active { font-weight: 800; }
+    /* '+ 더보기' — 대표 규격 뒤에 남은 규격을 펼치는 토글. 규격 칩과 같은 크기(누르기 쉬운
+       높이)로 두되, 점선 테두리와 옅은 바탕으로 '규격'이 아니라 '버튼'임을 구분합니다. */
+    .spec-more {
+      min-height: 42px;
+      padding: 9px 15px;
+      font-size: 15px;
+      font-weight: 700;
+      line-height: 1.25;
+      color: #2f6b45;
+      background: #f3f8f4;
+      border: 1px dashed #b9cdbf;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+      transition: background-color 0.12s ease, border-color 0.12s ease;
+    }
+    .spec-more:active { background: #e6efe8; }
+    .spec-more:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
     .stats {
       display: grid;
       /* 최고 낙찰가 바로 아래(다음 줄)에 최저 낙찰가가 오도록 2열로 둡니다.
@@ -1191,6 +1208,7 @@
       .spec-bar .spec-title { font-size: 14px; margin-bottom: 7px; }
       .spec-bar .chips { gap: 7px; }
       .spec-chip { min-height: 44px; padding: 10px 13px; font-size: 15px; }
+      .spec-more { min-height: 44px; padding: 10px 13px; font-size: 15px; }
       /* 최근 검색 칩도 폰에서는 터치 영역 44px을 지킵니다(품목명·× 둘 다) */
       .recent-chip { min-height: 44px; }
       .recent-chip .rc-name { min-height: 44px; padding: 10px 5px 10px 14px; font-size: 16px; }
@@ -1506,6 +1524,12 @@
     let lastTotal = 0;
     let lastItem = "";        // 화면에 나온 결과의 품목명(규격 칩을 눌러 다시 그릴 때 씁니다)
     let selectedStd = null;   // 규격 칩 선택(null이면 '전체')
+    // 규격이 많을 때는 대표 5개만 먼저 보여 주고 '+ 더보기 (N개)'로 나머지를 펼칩니다.
+    //   specExpanded : 지금 펼쳐 놓았는지
+    //   specListSig  : 지금 규격 칩 목록의 지문(품목이 바뀌어 목록이 달라지면 펼침을 접습니다)
+    const SPEC_FIRST_SHOW = 5;
+    let specExpanded = false;
+    let specListSig = "";
 
     // 산지를 넣으면 그 산지의 '모든 시장' 자료를 한 번 받아 두고, 시장 선택(칩·드롭다운)은
     // 이 자료 안에서 바로 거릅니다(서버에 다시 묻지 않음). 그 자료가 어느 조건의 것인지도 기억합니다.
@@ -3173,7 +3197,16 @@
       if (isIdle || groups.length < 2) {
         box.textContent = "";
         bar.classList.add("hide");
+        specListSig = "";
+        specExpanded = false;
         return;
+      }
+      // 규격 목록(품목·날짜에 따라 달라짐)이 바뀌면 접힌 상태로 시작합니다.
+      // 같은 품목에서 규격 칩만 누를 때는 목록이 그대로라 펼쳐 둔 상태가 유지됩니다.
+      const sig = groups.map((g) => g.key).join("|");
+      if (sig !== specListSig) {
+        specListSig = sig;
+        specExpanded = false;
       }
       box.textContent = "";
       bar.classList.remove("hide");
@@ -3188,7 +3221,28 @@
         box.appendChild(b);
       };
       addChip("전체", null);
-      groups.forEach((g) => addChip(g.key, g.key));
+      // 대표 규격(물량 많은 순 = groups 순서)만 먼저 보여 주고, 나머지는 '+ 더보기'로 펼칩니다.
+      const collapsed = !specExpanded && groups.length > SPEC_FIRST_SHOW;
+      let shown = collapsed ? groups.slice(0, SPEC_FIRST_SHOW) : groups;
+      if (collapsed && selectedStd) {
+        // 고른 규격이 접히는 쪽에 있으면 가려지지 않게 끝에 함께 붙여 보여 줍니다.
+        const sel = groups.find((g) => g.key === selectedStd);
+        if (sel && !shown.includes(sel)) shown = shown.concat(sel);
+      }
+      shown.forEach((g) => addChip(g.key, g.key));
+      const hiddenCount = groups.length - shown.length;
+      if (hiddenCount > 0 || (specExpanded && groups.length > SPEC_FIRST_SHOW)) {
+        const more = document.createElement("button");
+        more.type = "button";
+        more.className = "chip spec-more";
+        more.textContent = specExpanded ? "접기" : `+ 더보기 (${hiddenCount}개)`;
+        more.setAttribute("aria-expanded", specExpanded ? "true" : "false");
+        more.setAttribute("aria-controls", "specChips");
+        more.title = specExpanded
+          ? "대표 규격만 다시 보기"
+          : `규격 ${hiddenCount}개 더 보기`;
+        box.appendChild(more);
+      }
     }
 
     // ── 산지별 시장 선택 ──────────────────────────────────────
@@ -4545,6 +4599,13 @@
       syncItemClear();
       syncRecentActive();
       loadPrices();
+    });
+
+    // '+ 더보기 / 접기' — 규격 칩을 모두 펼치거나 다시 대표 규격만 남깁니다(조회는 그대로).
+    document.getElementById("specChips").addEventListener("click", (e) => {
+      if (!e.target.closest(".spec-more")) return;
+      specExpanded = !specExpanded;
+      paintSpecBar();
     });
 
     // 규격 칩 — 누르면 그 규격만으로 요약 카드와 표를 바로 다시 그립니다(서버를 다시 부르지 않음).
