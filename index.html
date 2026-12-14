@@ -3221,27 +3221,34 @@
         box.appendChild(b);
       };
       addChip("전체", null);
-      // 대표 규격(물량 많은 순 = groups 순서)만 먼저 보여 주고, 나머지는 '+ 더보기'로 펼칩니다.
-      const collapsed = !specExpanded && groups.length > SPEC_FIRST_SHOW;
-      let shown = collapsed ? groups.slice(0, SPEC_FIRST_SHOW) : groups;
-      if (collapsed && selectedStd) {
-        // 고른 규격이 접히는 쪽에 있으면 가려지지 않게 끝에 함께 붙여 보여 줍니다.
-        const sel = groups.find((g) => g.key === selectedStd);
-        if (sel && !shown.includes(sel)) shown = shown.concat(sel);
-      }
-      shown.forEach((g) => addChip(g.key, g.key));
-      const hiddenCount = groups.length - shown.length;
-      if (hiddenCount > 0 || (specExpanded && groups.length > SPEC_FIRST_SHOW)) {
+      // 대표 규격(물량 많은 순 = groups 순서) 5개를 먼저 보여 주고, 남은 규격은 '+ 더보기'로 펼칩니다.
+      // 토글은 언제나 '대표 5개 바로 다음 자리'에 둡니다 — 펼쳐도 '접기'가 같은 자리에 오므로
+      // 같은 곳을 한 번 더 누르면 바로 접힙니다(규격이 60개라도 버튼이 맨 아래로 밀리지 않음).
+      const many = groups.length > SPEC_FIRST_SHOW;
+      const head = many ? groups.slice(0, SPEC_FIRST_SHOW) : groups;
+      const tail = many ? groups.slice(SPEC_FIRST_SHOW) : [];
+      head.forEach((g) => addChip(g.key, g.key));
+      if (many) {
+        // 접힌 상태에서 숨은 규격을 골랐다면 그것도 보여 줘야 합니다. 토글을 먼저 두고
+        // 그 뒤에 붙여, 고른 규격이 있어도 토글이 제자리를 지키게 합니다.
+        const sel = !specExpanded && selectedStd ? groups.find((g) => g.key === selectedStd) : null;
+        const selHidden = sel && !head.includes(sel) ? sel : null;
+        const restCount = tail.length - (selHidden ? 1 : 0);
         const more = document.createElement("button");
         more.type = "button";
         more.className = "chip spec-more";
-        more.textContent = specExpanded ? "접기" : `+ 더보기 (${hiddenCount}개)`;
+        more.textContent = specExpanded ? "접기" : `+ 더보기 (${restCount}개)`;
         more.setAttribute("aria-expanded", specExpanded ? "true" : "false");
         more.setAttribute("aria-controls", "specChips");
         more.title = specExpanded
           ? "대표 규격만 다시 보기"
-          : `규격 ${hiddenCount}개 더 보기`;
+          : `규격 ${restCount}개 더 보기`;
         box.appendChild(more);
+        if (specExpanded) {
+          tail.forEach((g) => addChip(g.key, g.key));
+        } else if (selHidden) {
+          addChip(selHidden.key, selHidden.key);
+        }
       }
     }
 
