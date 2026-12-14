@@ -523,6 +523,19 @@
     }
     .spec-more:active { background: #e6efe8; }
     .spec-more:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+    /* '+ 더보기 (54개)'와 '접기'는 글자 길이가 달라, 좁은 화면에서 줄바꿈 위치가 달라지면
+       누른 자리에서 버튼이 툭 튀어 버립니다. 가장 긴 모양('+ 더보기 (54개)')을 같은 칸에
+       겹쳐 두어 두 상태의 폭을 똑같이 맞춥니다 — 펼쳐도 접어도 같은 줄·같은 자리. */
+    .spec-more {
+      display: inline-grid;
+      align-items: center;
+    }
+    .spec-more > span {
+      grid-area: 1 / 1;
+      white-space: nowrap;
+      text-align: center;
+    }
+    .spec-more .spec-more-sizer { visibility: hidden; }
     .stats {
       display: grid;
       /* 최고 낙찰가 바로 아래(다음 줄)에 최저 낙찰가가 오도록 2열로 둡니다.
@@ -3240,7 +3253,17 @@
           const more = document.createElement("button");
           more.type = "button";
           more.className = "chip spec-more";
-          more.textContent = specExpanded ? "접기" : `+ 더보기 (${restCount}개)`;
+          // 폭 고정: 두 글자 중 긴 쪽('+ 더보기 (N개)')을 보이지 않게 겹쳐 두어, 펼침·접힘
+          // 어느 쪽이든 버튼 폭이 같아 줄바꿈이 달라지지 않습니다(누른 자리를 지킴).
+          const moreLabel = `+ 더보기 (${restCount}개)`;
+          const sizer = document.createElement("span");
+          sizer.className = "spec-more-sizer";
+          sizer.setAttribute("aria-hidden", "true");
+          sizer.textContent = `+ 더보기 (${tail.length}개)`;
+          const moreText = document.createElement("span");
+          moreText.className = "spec-more-label";
+          moreText.textContent = specExpanded ? "접기" : moreLabel;
+          more.append(sizer, moreText);
           more.setAttribute("aria-expanded", specExpanded ? "true" : "false");
           more.setAttribute("aria-controls", "specChips");
           more.title = specExpanded
@@ -4613,10 +4636,28 @@
     });
 
     // '+ 더보기 / 접기' — 규격 칩을 모두 펼치거나 다시 대표 규격만 남깁니다(조회는 그대로).
+    // 손가락을 대고 있던 바로 그 자리에 반대 버튼이 오도록, 다시 그리기 전후의 화면상 위치를
+    // 재어 차이만큼 스크롤을 되돌립니다(애니메이션 없이 즉시 — 손 밑에서 튀지 않게).
     document.getElementById("specChips").addEventListener("click", (e) => {
-      if (!e.target.closest(".spec-more")) return;
+      const btn = e.target.closest(".spec-more");
+      if (!btn) return;
+      const before = btn.getBoundingClientRect();
       specExpanded = !specExpanded;
       paintSpecBar();
+      const settle = () => {
+        const next = document.querySelector("#specChips .spec-more");
+        if (!next) return;
+        const after = next.getBoundingClientRect();
+        // 위아래가 밀렸으면 그만큼 화면을 되돌려 버튼을 원래 높이에 그대로 둡니다.
+        // (페이지 맨 위·맨 아래에 닿아 더 못 움직이면 그 자리에서 멈춥니다.)
+        const dy = after.top - before.top;
+        if (Math.abs(dy) > 0.5) window.scrollBy(0, dy);
+        // 가로 위치는 두 글자 폭을 같게 맞춰 두어 원래 같아야 합니다. 그래도 어긋나면
+        // (아주 좁은 화면 등) 페이지를 가로로 밀지 않고 그대로 둡니다.
+      };
+      settle();
+      // 브라우저의 스크롤 고정(anchoring)이 뒤늦게 개입하는 경우를 한 번 더 확인합니다.
+      requestAnimationFrame(settle);
     });
 
     // 규격 칩 — 누르면 그 규격만으로 요약 카드와 표를 바로 다시 그립니다(서버를 다시 부르지 않음).
