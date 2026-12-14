@@ -3234,16 +3234,20 @@
         const sel = !specExpanded && selectedStd ? groups.find((g) => g.key === selectedStd) : null;
         const selHidden = sel && !head.includes(sel) ? sel : null;
         const restCount = tail.length - (selHidden ? 1 : 0);
-        const more = document.createElement("button");
-        more.type = "button";
-        more.className = "chip spec-more";
-        more.textContent = specExpanded ? "접기" : `+ 더보기 (${restCount}개)`;
-        more.setAttribute("aria-expanded", specExpanded ? "true" : "false");
-        more.setAttribute("aria-controls", "specChips");
-        more.title = specExpanded
-          ? "대표 규격만 다시 보기"
-          : `규격 ${restCount}개 더 보기`;
-        box.appendChild(more);
+        // 접힌 상태에서 남은 규격을 이미 다 보여 준 경우(숨은 규격을 골라 함께 붙인 경우)에는
+        // 펼칠 것이 없으니 토글을 두지 않습니다('+ 더보기 (0개)'가 뜨지 않게).
+        if (specExpanded || restCount > 0) {
+          const more = document.createElement("button");
+          more.type = "button";
+          more.className = "chip spec-more";
+          more.textContent = specExpanded ? "접기" : `+ 더보기 (${restCount}개)`;
+          more.setAttribute("aria-expanded", specExpanded ? "true" : "false");
+          more.setAttribute("aria-controls", "specChips");
+          more.title = specExpanded
+            ? "대표 규격만 다시 보기"
+            : `규격 ${restCount}개 더 보기`;
+          box.appendChild(more);
+        }
         if (specExpanded) {
           tail.forEach((g) => addChip(g.key, g.key));
         } else if (selHidden) {
