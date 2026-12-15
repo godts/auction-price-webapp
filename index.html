@@ -4543,10 +4543,20 @@
       const chartW = Math.max(300, Math.min(640, Math.round(chartEl.clientWidth || 336)));
       chartEl.innerHTML = points.length
         ? trendChartHtml(points, chartW, span)
-        : `<p class="an-empty">${trend.loading ? "그래프를 그리는 중입니다…" : trend.cond.corp ? `이 기간에 법인 “${esc(trend.cond.corp)}”의 경락 내역이 없습니다.` : "이 기간에 경락 내역이 없습니다."}</p>`;
+        : `<p class="an-empty">${trend.loading ? "그래프를 그리는 중입니다…" : trendEmptyText(trend.cond)}</p>`;
       if (sumEl) sumEl.innerHTML = trendSummaryHtml(points, span);
       if (tableEl) tableEl.innerHTML = points.length ? trendTableHtml(points, span) + trendTableNote(points) : "";
       if (sumHead) sumHead.textContent = `날짜별 숫자 보기 (${fmt(points.length)}일)`;
+    }
+
+    // 조건을 걸었는데 그래프가 빈 경우 — 어떤 조건 때문에 비었는지 함께 알려 줍니다.
+    function trendEmptyText(cond) {
+      const bits = [];
+      if (cond.market) bits.push(marketNameOf(cond.market) || "고른 도매시장");
+      if (cond.origin) bits.push(`산지 ${cond.origin}`);
+      if (cond.corp) bits.push(`법인 “${esc(cond.corp)}”`);
+      if (!bits.length) return "이 기간에 경락 내역이 없습니다.";
+      return `${bits.join(" · ")} 조건에 맞는 경락 내역이 이 기간에 없습니다. 조건을 바꿔 보세요.`;
     }
 
     // 표 아래 안내 — 정산 자료로 채운 날이 섞여 있을 때만 붙입니다.
