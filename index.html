@@ -911,6 +911,10 @@
       word-break: keep-all;
     }
     .an-switch { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    /* ① 집계 기간 칩(2026-12-15) — 바로 아래 '도매시장별·법인별·대조표' 칩 줄과 헷갈리지 않게
+       작은 이름을 붙이고, 두 줄 사이는 살짝 붙입니다. */
+    .an-period { align-items: center; margin-bottom: 8px; }
+    .an-period-lab { flex: 0 0 auto; margin-right: 2px; color: #5d6b60; font-size: 12.5px; font-weight: 700; }
     .an-chip {
       min-height: 44px;
       padding: 9px 16px;
@@ -1531,7 +1535,26 @@
 
         <section class="an-card" aria-labelledby="anBdTitle">
           <h2 class="an-title" id="anBdTitle">① 시장·법인별 단가 비교</h2>
-          <p class="an-desc">지금 조회한 자료에서 어느 도매시장·법인이 비싸게 팔았는지 평균 단가가 높은 순서로 보여 줍니다. 줄을 누르면 그 시장·법인으로 ③ 그래프를 바로 그립니다.</p>
+          <p class="an-desc">어느 도매시장·법인이 비싸게 팔았는지 평균 단가가 높은 순서로 보여 줍니다. 기간을 1주일·1개월·3개월로 묶어 볼 수 있고, 줄을 누르면 그 시장·법인으로 ③ 그래프를 같은 기간으로 바로 그립니다.</p>
+          <!-- ① 집계 기간(2026-12-15) — 조회일 하루가 아니라 1주일·1개월·3개월·직접 설정 기간으로
+               묶어 도매시장별·법인별·대조표를 계산합니다. 조회일은 이미 받아 둔 자료라 바로 그리고,
+               기간을 고르면 ③ 날짜별 추이와 같은 원천·캐시로 그 기간의 날짜별 자료를 모읍니다. -->
+          <div class="an-switch an-period" role="group" aria-label="① 집계 기간 고르기">
+            <span class="an-period-lab">기간</span>
+            <button type="button" class="an-chip active" data-bd-range="day" aria-pressed="true">조회일</button>
+            <button type="button" class="an-chip" data-bd-range="7" aria-pressed="false">1주일</button>
+            <button type="button" class="an-chip" data-bd-range="30" aria-pressed="false">1개월</button>
+            <button type="button" class="an-chip" data-bd-range="90" aria-pressed="false">3개월</button>
+            <button type="button" class="an-chip" data-bd-range="custom" aria-pressed="false">직접 설정</button>
+          </div>
+          <!-- ① 직접 설정 — 시작일~종료일을 고르고 조회를 누르면 그 기간으로 계산합니다. -->
+          <div class="trend-custom hide" id="bdCustom">
+            <input id="bdFrom" class="input" type="date" min="2020-01-01" aria-label="① 시작일" />
+            <span class="tc-tilde" aria-hidden="true">~</span>
+            <input id="bdTo" class="input" type="date" min="2020-01-01" aria-label="① 종료일" />
+            <button type="button" class="btn" id="bdApply">이 기간 조회</button>
+          </div>
+          <p class="trend-status" id="bdStatus" role="status" aria-live="polite"></p>
           <div class="an-switch" role="group" aria-label="비교 기준 고르기">
             <button type="button" class="an-chip active" data-bd="market" aria-pressed="true">도매시장별</button>
             <button type="button" class="an-chip" data-bd="corp" aria-pressed="false">법인별</button>
@@ -3744,6 +3767,14 @@
     let cmpMarket = "";                                  // 대조표 전용 도매시장 코드("" = 전체)
     let cmpSort = { key: "avg", dir: -1 };               // 기본: 평균가 내림차순
     const CMP_FIRST_SHOW = 12;                            // 전체 도매시장일 때 처음 보여 줄 행 수
+    // ① 집계 기간(2026-12-15) — 조회일 하루가 아니라 1주일·1개월·3개월·직접 설정 기간으로 묶어 봅니다.
+    //   · day    = 조회일(기본) → 이미 받아 둔 lastRows로 바로 그림(서버 호출 없음)
+    //   · days   = 1주일·1개월·3개월 → 조회일에서 거슬러 올라간 기간
+    //   · custom = 직접 설정(시작일~종료일)
+    let bdPeriod = { kind: "day" };
+    let bdAgg = null;   // 그 기간에 모은 자료 { sig, cond, fromYmd, toYmd, dates, byDate, done, failed, loading }
+    let bdPending = false; // '직접 설정'을 골라 날짜만 띄운 상태 — 조회를 눌러야 받습니다
+    let bdSeq = 0;
 
     function setResultTab(next) {
       const isA = next === TAB_ANALYSIS;
@@ -3797,6 +3828,9 @@
 
     function paintAnalysis() {
       if (!document.getElementById("anBasis")) return;
+      // ① 기간 자료는 조건·기간·품목이 바뀔 때만 새로 받습니다(같으면 받아 둔 것으로 바로).
+      paintBdPeriodChips();
+      syncBdPeriod(false);
       paintAnalysisBasis();
       paintBreakdownChips();
       paintBreakdown();
@@ -3836,7 +3870,15 @@
       const bits = [`<b>${esc(lastItem || "전체")}</b>`, selectedStd ? `규격 <b>${esc(selectedStd)}</b>` : "규격 전체", `<b>${fmt(view.length)}건</b>`];
       if (outliers) bits.push(`이상치 ${fmt(outliers)}건 제외`);
       const day = shownFallback ? dateLabel(shownFallback.resolved) : dateLabel(shownDateText());
-      el.innerHTML = `${bits.join(" · ")} · ${day ? `${day} 기준 · ` : ""}위 요약 카드와 같은 기준으로 계산했습니다.`;
+      const head = `${bits.join(" · ")}${day ? ` · ${day}` : ""}`;
+      // ①만 기간 합계이고 ②·위 요약 카드는 조회일 자료라, 그 차이를 여기서 밝힙니다.
+      if (bdPeriod.kind !== "day" && bdAgg) {
+        el.innerHTML = bdAgg.loading
+          ? `${head} 조회일 자료입니다. ① 시장·법인 비교는 <b>${bdRangeText()}</b> 기간 자료를 받는 중입니다.`
+          : `${head} 조회일 자료입니다. ① 시장·법인 비교는 <b>${bdRangeText()}</b> 기간 ${fmt(bdRows().length)}건으로 계산했습니다.`;
+        return;
+      }
+      el.innerHTML = `${head}${day ? " 기준" : ""} · 위 요약 카드와 같은 기준으로 계산했습니다.`;
     }
 
     function paintBreakdownChips() {
@@ -3865,7 +3907,7 @@
       }
       listEl.classList.remove("hide");
       const isMarket = bdMode === "market";
-      const rows = viewRows().filter((r) => !r.outlier && Number(r.cost) > 0);
+      const rows = bdRows();
       const map = new Map();
       rows.forEach((r) => {
         const name = (isMarket ? r.whsalname : r.cmpname) || "";
@@ -3891,12 +3933,19 @@
 
       if (!groups.length) {
         keyEl.textContent = "";
-        listEl.innerHTML = `<p class="an-empty">비교할 ${isMarket ? "도매시장" : "법인"}별 경락 내역이 없습니다.</p>`;
+        // 기간을 고른 직후(아직 조회 전)와 기간 자료를 받는 중에는 '없다'고 단정하지 않습니다.
+        if (bdPeriod.kind !== "day" && !bdAgg) {
+          listEl.innerHTML = '<p class="an-empty">기간을 골라 ‘이 기간 조회’를 누르면 그 기간으로 비교합니다.</p>';
+        } else if (bdPeriod.kind !== "day" && bdAgg && bdAgg.loading) {
+          listEl.innerHTML = '<p class="an-empty">기간 자료를 받아 오는 중입니다…</p>';
+        } else {
+          listEl.innerHTML = `<p class="an-empty">비교할 ${isMarket ? "도매시장" : "법인"}별 경락 내역이 없습니다.</p>`;
+        }
         if (moreBtn) moreBtn.classList.add("hide");
         return;
       }
       const unit = isMarket ? "도매시장" : "법인";
-      keyEl.innerHTML = `${unit} <b>${fmt(groups.length)}곳</b>에서 거래됐습니다. 평균 단가가 가장 높은 곳은 <b>${esc(groups[0].name)}</b> — <b>${fmt(groups[0].avg)}원</b>입니다.`;
+      keyEl.innerHTML = `${bdScopePhrase()}${unit} <b>${fmt(groups.length)}곳</b>에서 거래됐습니다. 평균 단가가 가장 높은 곳은 <b>${esc(groups[0].name)}</b> — <b>${fmt(groups[0].avg)}원</b>입니다.`;
       const top = groups[0].avg || 1;
       const shown = bdExpanded ? groups : groups.slice(0, BD_FIRST_SHOW);
       listEl.innerHTML = shown
@@ -3981,7 +4030,7 @@
       const sel = document.getElementById("cmpMarketSelect");
       const moreBtn = document.getElementById("cmpMore");
       if (!body) return;
-      const all = compareGroupsOf(viewRows().filter((r) => !r.outlier && Number(r.cost) > 0));
+      const all = compareGroupsOf(bdRows());
 
       // 도매시장 칸 — 지금 조회 결과에 있는 시장만 이름 순으로 넣습니다.
       const markets = [];
@@ -4013,8 +4062,12 @@
       const cmpTable = document.getElementById("cmpTable");
       if (cmpTable) cmpTable.classList.toggle("cmp-single", !!cmpMarket);
       if (!filtered.length) {
+        // 기간을 골랐는데 아직 조회 전이거나 받는 중이면 '없다'고 단정하지 않습니다.
+        const waiting = bdPeriod.kind !== "day" && (!bdAgg || bdAgg.loading);
         body.innerHTML = `<tr><td class="cmp-empty" colspan="6">${
-          all.length ? "고른 도매시장에는 대조할 법인 거래가 없습니다." : "대조할 시장·법인별 경락 내역이 없습니다."
+          waiting
+            ? (bdAgg ? "기간 자료를 받아 오는 중입니다…" : "기간을 골라 ‘이 기간 조회’를 누르면 그 기간으로 대조합니다.")
+            : all.length ? "고른 도매시장에는 대조할 법인 거래가 없습니다." : "대조할 시장·법인별 경락 내역이 없습니다."
         }</td></tr>`;
         if (keyEl) keyEl.textContent = "";
         if (moreBtn) moreBtn.classList.add("hide");
@@ -4050,9 +4103,309 @@
         const corpCount = new Set(filtered.map((g) => normCorp(g.corp))).size;
         const top = filtered.slice().sort((a, b) => b.avg - a.avg)[0];
         keyEl.innerHTML = cmpMarket
-          ? `도매시장 <b>${esc(top.market)}</b> 안 법인 <b>${fmt(corpCount)}곳</b>을 대조했습니다. 평균 단가가 가장 높은 법인은 <b>${esc(top.corp)}</b> — <b>${fmt(top.avg)}원</b>입니다.`
-          : `도매시장 <b>${fmt(marketCount)}곳</b>·법인 <b>${fmt(corpCount)}곳</b>을 대조했습니다. 평균 단가가 가장 높은 곳은 <b>${esc(top.market)} ${esc(top.corp)}</b> — <b>${fmt(top.avg)}원</b>입니다.`;
+          ? `${bdScopePhrase()}도매시장 <b>${esc(top.market)}</b> 안 법인 <b>${fmt(corpCount)}곳</b>을 대조했습니다. 평균 단가가 가장 높은 법인은 <b>${esc(top.corp)}</b> — <b>${fmt(top.avg)}원</b>입니다.`
+          : `${bdScopePhrase()}도매시장 <b>${fmt(marketCount)}곳</b>·법인 <b>${fmt(corpCount)}곳</b>을 대조했습니다. 평균 단가가 가장 높은 곳은 <b>${esc(top.market)} ${esc(top.corp)}</b> — <b>${fmt(top.avg)}원</b>입니다.`;
       }
+    }
+
+    // ── ① 집계 기간(2026-12-15) ────────────────────────────────
+    // ①의 세 보기(도매시장별·법인별·시장·법인 대조표)를 '조회일' 하나가 아니라 1주일·1개월·
+    // 3개월·직접 설정 기간으로 묶어 비교합니다.
+    //   · 조회일  → 이미 받아 둔 lastRows(viewRows)로 바로 그립니다(추가 API 호출 없음).
+    //   · 그 밖   → ③ 날짜별 시세 추이와 **같은 원천·캐시·대표 날짜 고르기**로 그 기간의 행을 모아,
+    //              모은 행에 지금 화면의 규격·이상치 제외·0원 제외를 똑같이 겁니다.
+    const BD_PERIOD_LABEL = { 7: "1주일", 30: "1개월", 90: "3개월" };
+
+    // ①이 기준으로 삼을 날짜 — 조회일 보기가 실제로 보여 주는 날(직전 경락일로 바뀌었으면 그날).
+    function bdBaseYmd() {
+      if (shownFallback && shownFallback.resolved) return String(shownFallback.resolved).replace(/[^0-9]/g, "");
+      const d = trendBaseDate();
+      return d && d.length === 8 ? d : todayYmd();
+    }
+
+    // ①이 받아 올 조건 — 위 검색창의 품목·산지·시장을 그대로 따릅니다(③의 분석 탭 전용 조건과 다름).
+    function bdCondNow() {
+      const c = shownCond || condOfInputs();
+      return {
+        date: bdBaseYmd(),
+        item: c.item || "",
+        origin: c.origin || "",
+        market: c.market || "",
+        corp: "",
+      };
+    }
+
+    // ①의 기간 → { from, to }(YYYYMMDD). 최소 2020-01-01, 최대 오늘.
+    function bdRangeOf(period) {
+      const p = period || bdPeriod;
+      const today = todayYmd();
+      if (p.kind === "custom") {
+        let from = p.from || "";
+        let to = p.to || "";
+        if (from.length !== 8 || to.length !== 8) return { from: "", to: "" };
+        if (from < TREND_MIN_YMD) from = TREND_MIN_YMD;
+        if (to > today) to = today;
+        return { from, to };
+      }
+      const base = bdBaseYmd();
+      const days = Number(p.days) > 1 ? Number(p.days) : 7;
+      return { from: shiftYmd(base, -(days - 1)), to: base };
+    }
+
+    // 요약 문구에 넣을 기간 — 조회일이면 그날, 기간이면 "시작~끝 기간".
+    function bdRangeText() {
+      if (bdPeriod.kind === "day") {
+        const iso = shownDateText();
+        return iso || "";
+      }
+      const r = bdRangeOf();
+      const from = (bdAgg && bdAgg.fromYmd) || r.from;
+      const to = (bdAgg && bdAgg.toYmd) || r.to;
+      return from && to ? `${isoOfYmd(from)} ~ ${isoOfYmd(to)}` : "";
+    }
+
+    function bdScopePhrase() {
+      const t = bdRangeText();
+      if (!t) return "";
+      return bdPeriod.kind === "day" ? `${esc(t)} ` : `${esc(t)} 기간 `;
+    }
+
+    function bdSigNow() {
+      const r = bdRangeOf();
+      return `${trendSigOf(bdCondNow())}|${r.from}|${r.to}`;
+    }
+
+    function bdChipOn(v) {
+      if (v === "day") return bdPeriod.kind === "day";
+      if (v === "custom") return bdPeriod.kind === "custom";
+      return bdPeriod.kind === "days" && Number(v) === Number(bdPeriod.days);
+    }
+
+    function paintBdPeriodChips() {
+      const chips = document.querySelectorAll("#analysisView .an-chip[data-bd-range]");
+      Array.prototype.forEach.call(chips, (b) => {
+        const on = bdChipOn(b.dataset.bdRange);
+        b.classList.toggle("active", on);
+        b.setAttribute("aria-pressed", String(on));
+      });
+      const isCustom = bdPeriod.kind === "custom";
+      const box = document.getElementById("bdCustom");
+      if (box) box.classList.toggle("hide", !isCustom);
+      const today = todayYmd();
+      const fromEl = document.getElementById("bdFrom");
+      const toEl = document.getElementById("bdTo");
+      if (fromEl) fromEl.max = isoOfYmd(today);
+      if (toEl) toEl.max = isoOfYmd(today);
+      if (isCustom && fromEl && toEl) {
+        const r = bdRangeOf();
+        // 사용자가 친 날짜는 덮어쓰지 않고 빈 칸만 지금 보던 기간으로 채웁니다.
+        if (!fromEl.value) fromEl.value = isoOfYmd(r.from || TREND_MIN_YMD);
+        if (!toEl.value) toEl.value = isoOfYmd(r.to || today);
+      }
+    }
+
+    // 기간 자료를 받는 동안/실패했을 때만 한 줄로 알립니다(받는 중에는 숫자가 차오릅니다).
+    function paintBdStatus() {
+      const el = document.getElementById("bdStatus");
+      if (!el) return;
+      const a = bdAgg;
+      if (bdPeriod.kind === "day" || !a) {
+        el.textContent = "";
+        return;
+      }
+      const bits = [];
+      if (a.step > 1) bits.push(`${fmt(a.step)}일 간격 ${fmt(a.dates.length)}일 조회`);
+      if (a.loading) bits.push(`받는 중 (${fmt(a.done)}/${fmt(a.dates.length)}일)`);
+      else if (a.failed) bits.push(`받지 못한 날 ${fmt(a.failed)}일`);
+      el.textContent = bits.join(" · ");
+    }
+
+    // ①의 집계에 쓸 행 — 조회일이면 지금 받아 둔 자료, 기간이면 그 기간에 모은 자료.
+    // 규격 칩·이상치 제외·0원 제외는 두 경우 모두 똑같이 겁니다.
+    function bdRows() {
+      if (bdPeriod.kind === "day") return viewRows().filter((r) => !r.outlier && Number(r.cost) > 0);
+      const a = bdAgg;
+      if (!a) return [];
+      // 품목·시장·기간을 바꿔 아직 새 자료를 받기 전이면 엉뚱한 숫자를 보이지 않습니다.
+      if (a.sig !== bdSigNow()) return [];
+      let list = [];
+      a.dates.forEach((ymd) => {
+        const rows = a.byDate.get(ymd);
+        if (rows && rows.length) list = list.concat(rows);
+      });
+      const cond = a.cond;
+      if (cond.origin) list = list.filter((x) => originMatches(x.sanname, cond.origin));
+      if (cond.market) list = list.filter((x) => marketMatches(x, cond.market));
+      if (selectedStd) list = list.filter((x) => specKeyOf(x.std) === selectedStd);
+      return list.filter((x) => !x.outlier && Number(x.cost) > 0);
+    }
+
+    // 지금 조건·기간 자료가 없으면 받아 옵니다. 이미 받았거나 받는 중이면 그대로 둡니다.
+    function syncBdPeriod(force) {
+      // '직접 설정'에서 날짜만 고른 상태 — '이 기간 조회'를 누를 때까지는 받지 않습니다.
+      if (bdPending && !force) {
+        paintBdStatus();
+        return;
+      }
+      if (bdPeriod.kind === "day") {
+        if (bdAgg) {
+          if (bdAgg.controller) { try { bdAgg.controller.abort(); } catch (_) {} }
+          bdAgg = null;
+          bdSeq += 1;
+        }
+        paintBdStatus();
+        return;
+      }
+      const r = bdRangeOf();
+      if (!r.from || !r.to || r.from > r.to) {
+        if (bdAgg) {
+          if (bdAgg.controller) { try { bdAgg.controller.abort(); } catch (_) {} }
+          bdAgg = null;
+          bdSeq += 1;
+        }
+        paintBdStatus();
+        return;
+      }
+      const cond = bdCondNow();
+      const sig = `${trendSigOf(cond)}|${r.from}|${r.to}`;
+      if (!force && bdAgg && bdAgg.sig === sig && (bdAgg.loading || bdAgg.done >= bdAgg.dates.length)) {
+        paintBdStatus();
+        return;
+      }
+      startBdLoad(cond, r, sig);
+    }
+
+    // 기간의 날짜들을 ③과 같은 방식(동시 5개·캐시 재사용·일요일 건너뜀)으로 모읍니다.
+    function startBdLoad(cond, r, sig) {
+      const today = todayYmd();
+      const from = r.from < TREND_MIN_YMD ? TREND_MIN_YMD : r.from;
+      const to = r.to > today ? today : r.to;
+      if (!cond.date || cond.date.length !== 8 || !from || !to || from > to) {
+        bdAgg = null;
+        paintBdStatus();
+        paintBreakdown();
+        return;
+      }
+      const plan = trendDatePlan(from, to);
+      if (bdAgg && bdAgg.controller) { try { bdAgg.controller.abort(); } catch (_) {} }
+      const seq = ++bdSeq;
+      let controller = null;
+      try { controller = new AbortController(); } catch (_) {}
+      const agg = {
+        seq, sig, cond, fromYmd: from, toYmd: to, dates: plan.dates,
+        step: plan.step, spanDays: plan.spanDays,
+        byDate: new Map(), done: 0, failed: 0, loading: true, controller,
+      };
+      bdAgg = agg;
+      paintBdStatus();
+      paintBreakdown();
+      let next = 0;
+      const worker = async () => {
+        for (;;) {
+          if (bdAgg !== agg) return;
+          const i = next;
+          next += 1;
+          if (i >= plan.dates.length) return;
+          const ymd = plan.dates[i];
+          let got;
+          try {
+            got = await ensureDateRows(ymd, cond, controller ? dateSignal(controller.signal) : undefined);
+          } catch (err) {
+            if (err && err.name === "AbortError") return;
+            got = { rows: null };
+          }
+          if (bdAgg !== agg) return;
+          agg.done += 1;
+          if (got && got.rows) {
+            if (got.src === "auction") markOutliers(got.rows); // 그날 안에서 같은 품목·규격끼리 이상치 판정
+            agg.byDate.set(ymd, got.rows);
+          } else {
+            agg.failed += 1;
+          }
+          paintBdStatus();
+          paintBreakdown();
+        }
+      };
+      const n = Math.min(TREND_CONCURRENCY, plan.dates.length);
+      const jobs = [];
+      for (let k = 0; k < n; k += 1) jobs.push(worker());
+      Promise.all(jobs)
+        .then(() => {
+          if (bdAgg === agg) {
+            bdAgg.loading = false;
+            paintBdStatus();
+            paintBreakdown();
+            paintAnalysisBasis(); // 기간 건수 표기가 받은 만큼으로 바뀝니다
+          }
+        })
+        .catch(() => {});
+    }
+
+    // ① 기간 칩 — 조회일·1주일·1개월·3개월은 바로, 직접 설정은 날짜를 고른 뒤 조회로 넘깁니다.
+    function applyBdPeriodRange(v) {
+      if (v === "custom") {
+        const cur = bdRangeOf();
+        const base = bdBaseYmd();
+        const from = bdPeriod.kind === "custom" && bdPeriod.from ? bdPeriod.from : (cur.from || shiftYmd(base, -29));
+        const to = bdPeriod.kind === "custom" && bdPeriod.to ? bdPeriod.to : (cur.to || base);
+        const fromEl = document.getElementById("bdFrom");
+        const toEl = document.getElementById("bdTo");
+        if (fromEl) fromEl.value = isoOfYmd(from < TREND_MIN_YMD ? TREND_MIN_YMD : from);
+        if (toEl) toEl.value = isoOfYmd(to > todayYmd() ? todayYmd() : to);
+        bdPeriod = { kind: "custom", from: from < TREND_MIN_YMD ? TREND_MIN_YMD : from, to: to > todayYmd() ? todayYmd() : to };
+        bdPending = true; // 날짜를 고른 뒤 '이 기간 조회'를 눌러야 받습니다(③ 직접 설정과 같은 방식)
+        // 날짜를 아직 고르지 않았으니 지난 기간 숫자는 지우고, 조회를 누르면 받습니다.
+        if (bdAgg) {
+          if (bdAgg.controller) { try { bdAgg.controller.abort(); } catch (_) {} }
+          bdAgg = null;
+          bdSeq += 1;
+        }
+        paintBdPeriodChips();
+        paintBdStatus();
+        paintBreakdown();
+        paintAnalysisBasis();
+        return;
+      }
+      if (v === "day") {
+        bdPending = false;
+        bdPeriod = { kind: "day" };
+      } else {
+        const days = Number(v);
+        if (!BD_PERIOD_LABEL[days]) return;
+        bdPending = false;
+        bdPeriod = { kind: "days", days };
+      }
+      paintBdPeriodChips();
+      syncBdPeriod(false);
+      paintBreakdown();
+      paintAnalysisBasis();
+    }
+
+    // 직접 설정한 기간으로 ①을 다시 계산합니다(③의 직접 설정과 같은 규칙으로 날짜를 다듬습니다).
+    function applyBdCustom() {
+      const fromEl = document.getElementById("bdFrom");
+      const toEl = document.getElementById("bdTo");
+      const statusEl = document.getElementById("bdStatus");
+      if (!fromEl || !toEl) return;
+      let from = ymdOfIso(fromEl.value);
+      let to = ymdOfIso(toEl.value);
+      const today = todayYmd();
+      if (from.length !== 8 || to.length !== 8) {
+        if (statusEl) statusEl.textContent = "시작일과 종료일을 모두 골라 주세요.";
+        return;
+      }
+      if (to > today) { to = today; toEl.value = isoOfYmd(today); }
+      if (from < TREND_MIN_YMD) { from = TREND_MIN_YMD; fromEl.value = isoOfYmd(TREND_MIN_YMD); }
+      if (from > to) {
+        if (statusEl) statusEl.textContent = "시작일이 종료일보다 늦습니다. 날짜를 바꿔 주세요.";
+        return;
+      }
+      bdPending = false;
+      bdPeriod = { kind: "custom", from, to };
+      paintBdPeriodChips();
+      syncBdPeriod(true);
+      paintBreakdown();
+      paintAnalysisBasis();
     }
 
     // ② 가격대별 물량 분포 — 가격을 같은 폭으로 나누고 구간별 물량·건수를 셉니다.
@@ -4282,6 +4635,44 @@
       if (!Array.isArray(json.rows)) throw new Error("shape");
       return json.rows;
     }
+    // 한 날짜의 행을 캐시에서 꺼내거나 받아 옵니다 — ③ 날짜별 추이와 ① 기간 비교가 함께 씁니다.
+    //   · 최근 30일 안쪽 날짜 → /api/auction, 그보다 오래된 날 → /api/history(정산 자료)
+    //   · 한 번 실패한 날짜는 0.4초 뒤 한 번만 더 받아 봅니다.
+    //   · 정산 응답이 일부 시장만 돈 것(partial)이면 한 번 더 받아 봅니다.
+    // 받은 행은 `${품목|시장|산지}|${날짜}`로 캐시해, ①과 ③이 같은 날을 두 번 부르지 않습니다.
+    async function ensureDateRows(ymd, cond, signal) {
+      const src = trendSourceOf(ymd);
+      const key = `${trendSigOf(cond)}|${ymd}`;
+      const hit = TREND_CACHE.get(key);
+      if (hit) return { rows: hit, src, partial: false };
+      let rows = null;
+      let partial = false;
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        try {
+          if (src === "history") {
+            const got = await fetchHistoryRows(ymd, cond, signal);
+            rows = got.rows;
+            partial = got.partial;
+            if (!partial) break; // 32개 시장을 다 돈 응답이면 그대로 씁니다
+            rows = null;         // 일부 시장만 돈 응답은 한 번 더 받아 봅니다
+          } else {
+            rows = await fetchDateRows(ymd, cond, signal);
+            partial = false;
+            break;
+          }
+        } catch (err) {
+          if (err && err.name === "AbortError") throw err;
+          rows = null;
+          partial = false;
+        }
+        if (attempt === 0) await new Promise((r) => setTimeout(r, 400));
+      }
+      if (rows) {
+        if (TREND_CACHE.size >= TREND_CACHE_MAX) TREND_CACHE.delete(TREND_CACHE.keys().next().value);
+        TREND_CACHE.set(key, rows);
+      }
+      return { rows, src, partial };
+    }
     function trendChipOn(v) {
       if (v === "5y") return trendMode === "years";
       if (v === "custom") return trendMode === "days" && trendPeriod.kind === "custom";
@@ -4389,45 +4780,20 @@
           next += 1;
           if (i >= dates.length) return;
           const ymd = dates[i];
-          const src = trendSourceOf(ymd);
-          const key = `${sig}|${ymd}`;
-          let rows = TREND_CACHE.get(key);
-          let partial = false;
-          if (!rows) {
-            // 한 번 실패한 날짜는 0.4초 뒤 한 번만 더 받아 봅니다(원천이 가끔 한 번씩 늦을 때
-            // 그래프에서 그 날만 빼놓지 않도록). 두 번 다 실패하면 '받지 못한 날'로 셉니다.
-            for (let attempt = 0; attempt < 2; attempt += 1) {
-              try {
-                if (src === "history") {
-                  const got = await fetchHistoryRows(ymd, cond, controller ? dateSignal(controller.signal) : undefined);
-                  rows = got.rows;
-                  partial = got.partial;
-                  if (!partial) break; // 32개 시장을 다 돈 응답이면 그대로 씁니다
-                  rows = null;         // 일부 시장만 돈 응답은 한 번 더 받아 봅니다
-                } else {
-                  rows = await fetchDateRows(ymd, cond, controller ? dateSignal(controller.signal) : undefined);
-                  partial = false;
-                  break;
-                }
-              } catch (err) {
-                if (err && err.name === "AbortError") return;
-                rows = null;
-                partial = false;
-              }
-              if (attempt === 0) await new Promise((r) => setTimeout(r, 400));
-            }
-            if (rows) {
-              if (TREND_CACHE.size >= TREND_CACHE_MAX) TREND_CACHE.delete(TREND_CACHE.keys().next().value);
-              TREND_CACHE.set(key, rows);
-            }
+          let got;
+          try {
+            got = await ensureDateRows(ymd, cond, controller ? dateSignal(controller.signal) : undefined);
+          } catch (err) {
+            if (err && err.name === "AbortError") return;
+            got = { rows: null };
           }
           if (seq !== trendSeq || !trend) return;
           trend.done += 1;
-          if (rows) {
-            if (src === "auction") markOutliers(rows); // 날짜마다 같은 품목·규격 안에서 이상치를 걷어냅니다
-            trend.byDate.set(ymd, rows);
-            trend.srcOf.set(ymd, src);
-            if (partial) trend.partialDays += 1;
+          if (got && got.rows) {
+            if (got.src === "auction") markOutliers(got.rows); // 날짜마다 같은 품목·규격 안에서 이상치를 걷어냅니다
+            trend.byDate.set(ymd, got.rows);
+            trend.srcOf.set(ymd, got.src);
+            if (got.partial) trend.partialDays += 1;
           } else {
             trend.failed += 1;
           }
@@ -4491,6 +4857,21 @@
         if (input) input.value = corp;
         syncTrendCorpClear();
         paintTrendCorpList();
+      }
+      // ①에서 고른 기간도 ③에 그대로 넘깁니다 — 같은 기간·같은 시장·법인으로 이어 보게.
+      // (조회일은 하루짜리 그래프가 되어 쓸모가 없으므로 ③의 기간을 그대로 둡니다.)
+      if (bdPeriod.kind === "days") {
+        trendMode = "days";
+        trendPeriod = { kind: "days", days: Number(bdPeriod.days) || 7 };
+        paintTrendChips();
+      } else if (bdPeriod.kind === "custom" && bdPeriod.from && bdPeriod.to) {
+        trendMode = "days";
+        trendPeriod = { kind: "custom", from: bdPeriod.from, to: bdPeriod.to };
+        const f = document.getElementById("trendFrom");
+        const t = document.getElementById("trendTo");
+        if (f) f.value = isoOfYmd(bdPeriod.from);
+        if (t) t.value = isoOfYmd(bdPeriod.to);
+        paintTrendChips();
       }
       paintBreakdown(); // 고른 줄에 표시를 남깁니다
       const title = document.getElementById("anTrendTitle");
@@ -5154,6 +5535,16 @@
         const rg = e.target.closest(".an-chip[data-range]");
         if (rg) {
           applyTrendRange(rg.dataset.range);
+          return;
+        }
+        // ① 기간 칩 — 조회일은 그 자리에서, 1주일·1개월·3개월은 그 기간 자료를 받아 다시 계산합니다.
+        const bdRange = e.target.closest(".an-chip[data-bd-range]");
+        if (bdRange) {
+          applyBdPeriodRange(bdRange.dataset.bdRange);
+          return;
+        }
+        if (e.target.closest("#bdApply")) {
+          applyBdCustom();
           return;
         }
         // ①의 시장·법인 줄 — 누르면 그 조건으로 ③ 그래프를 바로 그립니다.
