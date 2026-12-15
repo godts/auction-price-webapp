@@ -1061,6 +1061,25 @@
     .cmp-table tr.cmp-row.on td.cmp-market { box-shadow: inset 3px 0 0 var(--primary); }
     .cmp-table tr.cmp-row:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
     .cmp-cnt { color: var(--muted); font-weight: 600; }
+    /* 폰에서는 표를 옆으로 밀어 숫자를 보므로, 법인 칸을 왼쪽에 붙여 두어도
+       어느 줄의 숫자인지 놓치지 않게 합니다(cmp-single이면 시장 칸은 숨김). */
+    @media (max-width: 640px) {
+      .cmp-table th[data-cs="corp"], .cmp-table td.cmp-corp {
+        position: sticky;
+        left: 0;
+        z-index: 1;
+        /* 밑으로 지나가는 열과 경계를 급게 보여, 잘린 숫자가 값으로 읽히지 않게 합니다. */
+        box-shadow: 1px 0 0 #dfe6e1, 7px 0 7px -5px rgba(0, 0, 0, 0.28);
+      }
+      .cmp-table th[data-cs="corp"] { background: #fafbf9; }
+      .cmp-table td.cmp-corp { background: #fff; }
+      .cmp-table tr.cmp-row:hover td.cmp-corp { background: #f6faf7; }
+      .cmp-table tr.cmp-row.on td.cmp-corp { background: #eef7f1; }
+      /* 한 시장만 골랐을 때는 모든 줄이 같은 시장이라 시장 칸을 접어 숫자 자리를 넓힙니다. */
+      .cmp-table.cmp-single th[data-cs="market"],
+      .cmp-table.cmp-single td.cmp-market { display: none; }
+      .cmp-table.cmp-single { min-width: 430px; }
+    }
     .cmp-table td.cmp-empty { padding: 18px 6px; text-align: center; color: var(--muted); font-size: 14.5px; white-space: normal; }
     .cmp-hint { margin: 8px 0 0; }
     /* ② 가격대별 물량 분포 — 세로 막대(히스토그램) */
@@ -3968,6 +3987,8 @@
       });
 
       const filtered = cmpMarket ? all.filter((g) => g.code === cmpMarket) : all;
+      const cmpTable = document.getElementById("cmpTable");
+      if (cmpTable) cmpTable.classList.toggle("cmp-single", !!cmpMarket);
       if (!filtered.length) {
         body.innerHTML = `<tr><td class="cmp-empty" colspan="6">${
           all.length ? "고른 도매시장에는 대조할 법인 거래가 없습니다." : "대조할 시장·법인별 경락 내역이 없습니다."
