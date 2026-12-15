@@ -1629,8 +1629,9 @@
             </label>
             <label class="tf-field">
               <span class="tf-lab">법인</span>
-              <input id="trendCorpInput" class="input" type="text" list="trendCorpList" autocomplete="off" placeholder="법인명 (예: 대아청과)" aria-label="그래프에 볼 법인" />
-              <datalist id="trendCorpList"></datalist>
+              <select id="trendCorpSelect" class="input" aria-label="그래프에 볼 법인">
+                <option value="">전체 법인</option>
+              </select>
             </label>
             <button type="button" class="btn secondary small tf-clear hide" id="trendCorpClear">법인 지우기</button>
           </div>
@@ -3835,25 +3836,68 @@
       paintBreakdownChips();
       paintBreakdown();
       paintHistogram();
+      // 품목을 바꿔 앞 품목에만 있던 법인이 걸려 있으면 비웁니다(그대로면 0건이 됩니다).
+      resetTrendCorpIfMissing();
       paintTrendCorpList();
       paintTrend();
     }
 
-    // ③ 법인 입력의 자동완성 후보 — 지금 조회 결과에 나온 법인을 거래 많은 순으로 답습니다.
-    function paintTrendCorpList() {
-      const dl = document.getElementById("trendCorpList");
-      if (!dl) return;
+    // ③ 법인 드롭다운(2026-12-16) — 조회일 자료만 보면 그날 거래가 없던 법인이 빠지므로,
+    // ③ 기간(trend)·① 기간(bdAgg)·5개년(yearly)에 모인 법인까지 함께 셉니다.
+    // 도매시장을 골랐으면 그 시장(whsalcd)의 법인만 남깁니다.
+    function trendCorpRows() {
+      const rows = [];
+      const add = (list) => { if (list && list.length) Array.prototype.push.apply(rows, list); };
+      add(lastRows);
+      const c = shownCond || condOfInputs();
+      const sig = `${c.item || ""}|${trendMarket}|${c.origin || ""}`;
+      // 품목·시장을 바꿔 아직 새 자료를 받기 전이면 지난 자료는 세지 않습니다.
+      if (trend && trend.byDate && trend.sig === sig) trend.byDate.forEach(add);
+      if (yearly && yearly.byDate && yearly.sig === sig) yearly.byDate.forEach(add);
+      if (bdAgg && bdAgg.byDate && bdPeriod.kind !== "day" && bdAgg.sig === bdSigNow()) bdAgg.byDate.forEach(add);
+      return trendMarket ? rows.filter((r) => marketMatches(r, trendMarket)) : rows;
+    }
+
+    function trendCorpNames() {
       const counts = new Map();
-      lastRows.forEach((r) => {
+      trendCorpRows().forEach((r) => {
         const n = String(r.cmpname || "").trim();
         if (!n) return;
         counts.set(n, (counts.get(n) || 0) + 1);
       });
-      const names = Array.from(counts.entries())
+      return Array.from(counts.entries())
         .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "ko"))
         .slice(0, 80)
         .map((e) => e[0]);
-      dl.innerHTML = names.map((n) => `<option value="${esc(n)}"></option>`).join("");
+    }
+
+    // 지금 고른 법인이 이 시장·품목 자료에 없으면 법인 조건을 비웁니다. 도매시장을 바꿨는데
+    // 앞 시장의 법인이 걸려 있으면 그래프가 0건이 되어 까닭을 알기 어렵습니다.
+    function resetTrendCorpIfMissing() {
+      const cur = String(trendCorp || "").trim();
+      if (!cur) return false;
+      const names = trendCorpNames();
+      if (!names.length) return false;   // 아직 자료가 없으면 그대로 둡니다
+      if (names.indexOf(cur) >= 0) return false;
+      trendCorp = "";
+      return true;
+    }
+
+    function paintTrendCorpList() {
+      const sel = document.getElementById("trendCorpSelect");
+      if (!sel) return;
+      const names = trendCorpNames();
+      const cur = String(trendCorp || "").trim();
+      // 아직 자료를 받는 중이라 목록에 없어도, 고른 법인은 맨 위에 남겨 둡니다.
+      const list = cur && names.indexOf(cur) < 0 ? [cur].concat(names) : names;
+      const sig = list.join("\u0001");
+      // 목록을 열어 고르는 중이면 다시 만들지 않습니다(펼친 목록이 닫히지 않게).
+      if (sel.dataset.sig !== sig && document.activeElement !== sel) {
+        sel.innerHTML = '<option value="">전체 법인</option>'
+          + list.map((n) => `<option value="${esc(n)}">${esc(n)}</option>`).join("");
+        sel.dataset.sig = sig;
+      }
+      if (sel.value !== cur) sel.value = cur;
       syncTrendCorpClear();
     }
 
@@ -4851,13 +4895,11 @@
         const sel = document.getElementById("trendMarketSelect");
         if (sel) sel.value = market;
       }
-      if (corp) {
-        trendCorp = corp;
-        const input = document.getElementById("trendCorpInput");
-        if (input) input.value = corp;
-        syncTrendCorpClear();
-        paintTrendCorpList();
-      }
+      if (corp) trendCorp = corp;
+      // 도매시장만 바뀌었을 때 앞 시장의 법인이 남아 0건이 되지 않게 정리합니다.
+      else if (market) resetTrendCorpIfMissing();
+      // ③의 법인 칸에도 고른 시장·법인이 그대로 보이게 합니다.
+      paintTrendCorpList();
       // ①에서 고른 기간도 ③에 그대로 넘깁니다 — 같은 기간·같은 시장·법인으로 이어 보게.
       // (조회일은 하루짜리 그래프가 되어 쓸모가 없으므로 ③의 기간을 그대로 둡니다.)
       if (bdPeriod.kind === "days") {
@@ -4884,8 +4926,8 @@
     function syncTrendCorpClear() {
       const btn = document.getElementById("trendCorpClear");
       if (!btn) return;
-      const input = document.getElementById("trendCorpInput");
-      const has = !!String((input && input.value) || trendCorp || "").trim();
+      const sel = document.getElementById("trendCorpSelect");
+      const has = !!String((sel && sel.value) || trendCorp || "").trim();
       btn.classList.toggle("hide", !has);
     }
 
@@ -5135,6 +5177,9 @@
     }
 
     function paintTrend() {
+      // 기간 자료가 날짜별로 차오르면 법인 목록도 함께 늘어납니다(2026-12-16).
+      // 고른 법인이 그 기간에 거래가 없을 뿐일 수도 있으므로 여기서 조건을 비우지는 않습니다.
+      paintTrendCorpList();
       if (trendMode === "years") {
         paintYearly();
         return;
@@ -5568,8 +5613,8 @@
           return;
         }
         if (e.target.closest("#trendCorpClear")) {
-          const input = document.getElementById("trendCorpInput");
-          if (input) input.value = "";
+          const sel = document.getElementById("trendCorpSelect");
+          if (sel) sel.value = "";
           trendCorp = "";
           syncTrendCorpClear();
           paintBreakdown();
@@ -5601,6 +5646,9 @@
         trendMarketSel.addEventListener("change", () => {
           trendMarket = trendMarketSel.value || "";
           trendMarketUserSet = true;
+          // 앞 시장의 법인이 남아 0건이 되지 않게, 새 시장에 없는 법인은 비웁니다.
+          resetTrendCorpIfMissing();
+          paintTrendCorpList();
           paintBreakdown();
           if (trendMode === "years") loadYearly(); else openTrend();
         });
@@ -5614,38 +5662,20 @@
           paintCompare();
         });
       }
-      // ③ 법인 — 글자를 칠 때마다 0.45초 쉬었다가 한 번만 다시 그리고, Enter면 바로 그립니다.
-      const corpInput = document.getElementById("trendCorpInput");
-      if (corpInput) {
-        let corpTimer = 0;
-        const apply = () => {
-          const v = corpInput.value.trim();
-          // 이미 이 값으로 그렸으면 다시 그리지 않습니다 — 입력칸을 떠나며 change가 한 번 더
-          // 울릴 때 목록을 다시 만들면, 그 순간 누른 ① 줄의 클릭이 먹히기 때문입니다.
-          if (v === trendCorp) {
-            syncTrendCorpClear();
-            return;
-          }
-          trendCorp = v;
+      // ③ 법인 — 드롭다운에서 고르면 그 자리에서 다시 그립니다. 안드로이드 크롬에서 datalist
+      // 입력칸이 ▼만 보이고 열리지 않던 문제를 select로 바꿔 해결했습니다(2026-12-16).
+      const corpSel = document.getElementById("trendCorpSelect");
+      if (corpSel) {
+        corpSel.value = trendCorp || "";
+        corpSel.addEventListener("change", () => {
+          const v = corpSel.value || "";
+          if (v !== trendCorp) trendCorp = v;
           syncTrendCorpClear();
           paintBreakdown();
           if (trendMode === "years") loadYearly(); else openTrend();
-        };
-        corpInput.addEventListener("input", () => {
-          syncTrendCorpClear();
-          if (corpTimer) clearTimeout(corpTimer);
-          corpTimer = setTimeout(() => { corpTimer = 0; apply(); }, 450);
         });
-        corpInput.addEventListener("change", () => {
-          if (corpTimer) { clearTimeout(corpTimer); corpTimer = 0; }
-          apply();
-        });
-        corpInput.addEventListener("keydown", (e) => {
-          if (e.key !== "Enter") return;
-          e.preventDefault();
-          if (corpTimer) { clearTimeout(corpTimer); corpTimer = 0; }
-          apply();
-        });
+        // 고르는 동안에는 목록을 다시 만들지 않았으므로, 닫히면 그때 채웁니다.
+        corpSel.addEventListener("blur", () => paintTrendCorpList());
       }
       // ③ 직접 설정 — 날짜를 바꿔도 바로 부르지 않고 '이 기간 조회'를 누를 때만 다시 그립니다.
 
