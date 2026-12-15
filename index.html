@@ -2760,8 +2760,19 @@
       paintRows();
     }
 
+    // 화면 숫자 표기 — 금액(원)·건수·물량(상자)은 소수점 이하를 보이지 않습니다(반올림).
+    // 정산 자료(/api/history)의 평균 경락가는 47,933.333처럼 소수 셋째 자리까지 내려오는데,
+    // 그대로 찍으면 '날짜별 숫자 보기'·요약·그래프에 소수점이 남습니다(2026-12-15 수정).
+    // 소수점이 뜻이 있는 값(규격 무게 10.01kg 등)은 fmtKg를 씁니다.
     function fmt(n) {
-      return Number(n || 0).toLocaleString("ko-KR");
+      const v = Number(n || 0);
+      return (Number.isFinite(v) ? Math.round(v) : 0).toLocaleString("ko-KR");
+    }
+
+    // 규격 무게처럼 소수점이 뜻이 있는 값 — 최대 두 자리까지 그대로 보여 줍니다.
+    function fmtKg(n) {
+      const v = Number(n || 0);
+      return Number.isFinite(v) ? v.toLocaleString("ko-KR", { maximumFractionDigits: 2 }) : "0";
     }
 
     function esc(s) {
@@ -2952,7 +2963,7 @@
         return `이상치 의심 — 1kg당 ${fmt(Math.round(o.perkg))}원으로, 같은 품목(${o.group}) 1kg당 중앙값 ${fmt(Math.round(o.base))}원의 ${o.ratio.toFixed(1)}배입니다. 총액 자릿수 오타로 보고 최고가·평균가 집계에서 뺐습니다(표에는 그대로).`;
       }
       if (o.kind === "spec") {
-        return `이상치 의심 — ${fmt(o.kg)}kg 규격이 주력 ${fmt(o.dom)}kg의 ${o.ratio.toFixed(1)}배인데 ${fmt(o.count)}건뿐이고, 상자 가격이 품목 중앙값 ${fmt(Math.round(o.medCost))}원의 ${(Number(r.cost) / o.medCost).toFixed(1)}배입니다. 규격 무게 오타(예: 4kg→41kg)로 보고 집계에서 뺐습니다(표에는 그대로).`;
+        return `이상치 의심 — ${fmtKg(o.kg)}kg 규격이 주력 ${fmtKg(o.dom)}kg의 ${o.ratio.toFixed(1)}배인데 ${fmt(o.count)}건뿐이고, 상자 가격이 품목 중앙값 ${fmt(Math.round(o.medCost))}원의 ${(Number(r.cost) / o.medCost).toFixed(1)}배입니다. 규격 무게 오타(예: 4kg→41kg)로 보고 집계에서 뺐습니다(표에는 그대로).`;
       }
       return `이상치 의심 — 같은 품목·규격(${o.group}) ${fmt(o.count)}건 중앙값 ${fmt(Math.round(o.base))}원의 ${o.ratio.toFixed(1)}배입니다. 자릿수 오타로 보고 집계에서 뺐습니다(표에는 그대로).`;
     }
@@ -3760,8 +3771,8 @@
             name: g.name,
             code: isMarket ? g.rows[0].whsalcd || "" : "",
             avg: Math.round(costs.reduce((s, v) => s + v, 0) / costs.length),
-            max: Math.max.apply(null, costs),
-            min: Math.min.apply(null, costs),
+            max: Math.round(Math.max.apply(null, costs)),
+            min: Math.round(Math.min.apply(null, costs)),
             count: g.rows.length,
             qty: g.rows.reduce((s, r) => s + Number(r.qty || 0), 0),
           };
@@ -4441,8 +4452,9 @@
         .map((o) => ({
           year: o.year,
           avg: Math.round(o.amt / o.qty),
-          max: o.max,
-          min: o.min === Infinity ? 0 : o.min,
+          // 정산 자료의 평균·최고·최저는 소수점이 붙어 내려오므로 여기서 정수로 맞춥니다.
+          max: Math.round(o.max),
+          min: o.min === Infinity ? 0 : Math.round(o.min),
           qty: o.qty,
           days: o.days,
           groups: o.groups,
@@ -4481,8 +4493,10 @@
         out.push({
           ymd,
           avg: Math.round(qty > 0 ? amt / qty : plain),
-          max: mx,
-          min: mn,
+          // 정산 자료의 경락가는 47,933.333처럼 소수가 붙어 내려옵니다. 표·그래프·요약이
+          // 모두 이 값을 쓰므로, 만들 때 한 번 정수로 맞춥니다(퍼센트는 따로 계산합니다).
+          max: Math.round(mx),
+          min: Math.round(mn === Infinity ? 0 : mn),
           count: priced.length,
           qty,
           src: trend.srcOf.get(ymd) || "auction",
