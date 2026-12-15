@@ -109,6 +109,46 @@ const ITEM_ALIASES = [
   { keywords: ["풋호박"], item: "호박", sclsf: "04" },
 ];
 
+// ── 품목 표기 변형 사전 (2026-12-15 추가) ──────────────────────────
+// 같은 품목을 사람마다 다르게 적습니다(주키니/쥬키니, 샤인머스캣/샤인마스캇,
+// 메론/멜론, 알배추/알배기, 콜리플라워/칼리플라워). 원천은 한 표기만 씁니다.
+// 그래서 다른 표기로 검색하면 ① 원천 조회에서 0건이 되거나(샤인머스캣·메론),
+// ② 별칭으로 원천 조회는 했는데 받은 뒤 품목명으로 한 번 더 거르는 단계에서
+//    글자가 달라 전부 걸러져 0건이 되었습니다(2026-12-15 '주키니' 0건의 원인).
+// 이제는 표기 묶음을 두고, ① 원천 조회 조건 ② 받은 뒤 거르는 조건 두 곳에서
+// 같은 묶음을 씁니다. 배열의 첫 값이 원천이 실제로 쓰는 표기입니다(먼저 시도).
+const ITEM_VARIANTS = [
+  ["쥬키니", "주키니"],
+  ["쥬키니호박", "주키니호박"],
+  ["샤인", "샤인머스캣", "샤인머스켓", "샤인마스캇", "샤인마스켓"],
+  ["마스캇", "머스캣", "머스켓"],
+  ["멜론", "메론"],
+  ["알배기", "알배추", "알배기배추"],
+  ["칼리플라워", "콜리플라워", "꽃양배추"],
+];
+
+// 띄어쓰기·대소문자를 지운 비교용 문자열('쥬키니 호박'과 '쥬키니호박'을 같게 봅니다).
+function squash(s) {
+  return String(s == null ? "" : s).replace(/\s+/g, "").toLowerCase();
+}
+
+// 검색어 하나에서 ① 받은 행을 거를 때 쓸 표기들(needles) ② 원천에 시도할 표기들(queries).
+// 묶음은 검색어가 그 표기를 그대로 담고 있을 때만 씁니다('배추'가 '알배추' 묶음으로
+// 새어 들어가 알배기만 보이는 일을 막습니다).
+function itemVariantsOf(term) {
+  const t = squash(term);
+  if (!t) return { needles: [], queries: [] };
+  const needles = new Set([t]);
+  const queries = [];
+  for (const group of ITEM_VARIANTS) {
+    if (!group.some((k) => t === squash(k) || t.includes(squash(k)))) continue;
+    group.forEach((k) => needles.add(squash(k)));
+    // 원천 표기를 먼저, 그다음 사용자가 적은 표기를 시도합니다.
+    queries.push(group[0], term.trim());
+  }
+  return { needles: Array.from(needles), queries };
+}
+
 // 3) 농림축산식품 공공데이터포털 오픈 API — 2026-12-03 추가
 // ------------------------------------------------------------------
 // data.go.kr ↔ aT 연동이 끊겨도(2026-12-03에는 aT 오픈API 자체가 장애),
@@ -149,7 +189,7 @@ const ITEM_CODES = [
   { keywords: ["고구마"], large: "05", mid: "02" },
   { keywords: ["사과"], large: "06", mid: "01" },
   { keywords: ["배"], large: "06", mid: "02" },
-  { keywords: ["포도"], large: "06", mid: "03" },
+  { keywords: ["포도", "샤인머스캣", "샤인머스켓", "샤인마스캇", "샤인마스켓", "머스캣", "머스켓"], large: "06", mid: "03" },
   { keywords: ["가지"], large: "09", mid: "03" },
 ];
 
@@ -479,23 +519,52 @@ function mapRow(r) {
 }
 
 // 검색어에 대해 시도할 조회 조건(넓어지는 순서). 처음 결과가 나오는 조건에서 멈춥니다.
+// 표기 변형(주키니→쥬키니 등)은 원천 표기를 먼저, 사용자가 적은 표기를 그다음에 시도합니다.
 function buildConditions(term) {
   const t = (term || "").trim();
   if (!t) return [{ label: "all", extra: {} }];
 
-  const conds = [];
-  const alias = ITEM_ALIASES.find((a) => a.keywords.some((k) => t.includes(k)));
-  if (alias) {
-    conds.push({
-      label: `alias ${alias.item}/${alias.sclsf}`,
-      extra: { "cond[gds_mclsf_nm::EQ]": alias.item, "cond[gds_sclsf_cd::EQ]": alias.sclsf },
-    });
+  const terms = [];
+  for (const q of [...itemVariantsOf(t).queries, t]) {
+    if (q && !terms.includes(q)) terms.push(q);
   }
-  conds.push({ label: `item=${t}`, extra: { "cond[gds_mclsf_nm::EQ]": t } });
-  conds.push({ label: `item~${t}`, extra: { "cond[gds_mclsf_nm::LIKE]": t } });
-  conds.push({ label: `variety~${t}`, extra: { "cond[gds_sclsf_nm::LIKE]": t } });
-  conds.push({ label: `corpitem~${t}`, extra: { "cond[corp_gds_item_nm::LIKE]": t } });
+
+  const conds = [];
+  const seen = new Set();
+  const push = (cond) => {
+    if (seen.has(cond.label)) return;
+    seen.add(cond.label);
+    conds.push(cond);
+  };
+
+  for (const q of terms) {
+    const alias = ITEM_ALIASES.find((a) => a.keywords.some((k) => q.includes(k)));
+    if (alias) {
+      push({
+        label: `alias ${alias.item}/${alias.sclsf}`,
+        extra: { "cond[gds_mclsf_nm::EQ]": alias.item, "cond[gds_sclsf_cd::EQ]": alias.sclsf },
+      });
+    }
+    push({ label: `item=${q}`, extra: { "cond[gds_mclsf_nm::EQ]": q } });
+    push({ label: `item~${q}`, extra: { "cond[gds_mclsf_nm::LIKE]": q } });
+    push({ label: `variety~${q}`, extra: { "cond[gds_sclsf_nm::LIKE]": q } });
+    push({ label: `corpitem~${q}`, extra: { "cond[corp_gds_item_nm::LIKE]": q } });
+  }
   return conds;
+}
+
+// 받은 행을 품목명으로 거릅니다. 표기 변형은 어느 하나만 맞아도 통과시킵니다.
+// (한 건도 남지 않았는데 원천이 행은 돌려줬다면 그 경로가 이미 품목을 좁혀 준 것이므로
+//  (별칭 조건·품목 코드 경로) 걸러진 채 0건으로 만들지 않고 그대로 씁니다.)
+function filterByItem(rows, term, codeScoped) {
+  if (!term) return rows;
+  const needles = itemVariantsOf(term).needles;
+  const picked = rows.filter((r) => {
+    const h = squash(r.haystack);
+    return needles.some((n) => h.includes(n));
+  });
+  if (!picked.length && rows.length && codeScoped) return rows;
+  return picked;
 }
 
 // 한 번의 원천 호출. 결과를 세 갈래로 구분해 돌려줍니다.
@@ -691,9 +760,9 @@ async function collectDate(dateIso, ctx) {
     }
   }
 
-  const needle = item.toLowerCase();
-  const itemRows = (result.mapped ? result.items : result.items.map(mapRow))
-    .filter((r) => !needle || r.haystack.toLowerCase().includes(needle))
+  const mappedRows = result.mapped ? result.items : result.items.map(mapRow);
+  const codeScoped = !!result.mapped || !!(result.cond && String(result.cond).startsWith("alias"));
+  const itemRows = filterByItem(mappedRows, item, codeScoped)
     .sort((a, b) => String(b.sbidtime).localeCompare(String(a.sbidtime)));
   const rows = itemRows.filter((r) => !origin || r.sanname.includes(origin));
 
@@ -737,6 +806,9 @@ export async function onRequest(context) {
   const cache = edgeCache();
   const keyRequest = cache && request.method === "GET"
     ? cacheKeyRequest(url.origin, "auction", {
+        // 캐시 키 판올림(2026-12-15 품목 표기 변형 매칭). 예전에 0건으로 담긴
+        // '주키니' 응답을 물려받지 않게 합니다.
+        v: "2",
         date: requestedDate,
         item,
         market,

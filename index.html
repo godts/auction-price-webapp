@@ -3267,9 +3267,32 @@
     }
 
     // 통신에 실패한 첫 화면에서만 쓰는 대체 데이터(예전과 같은 조건별 샘플)
+    // 품목명은 서버(functions/api/auction.js)와 같은 표기 묶음으로 맞춥니다. 그래야
+    // '주키니'로 조회했을 때도 예시 자료의 '쥬키니호박'이 걸립니다(2026-12-15).
+    const SAMPLE_ITEM_VARIANTS = [
+      ["쥬키니", "주키니"],
+      ["쥬키니호박", "주키니호박"],
+      ["샤인", "샤인머스캣", "샤인머스켓", "샤인마스캇", "샤인마스켓"],
+      ["마스캇", "머스캣", "머스켓"],
+      ["멜론", "메론"],
+      ["알배기", "알배추", "알배기배추"],
+      ["칼리플라워", "콜리플라워", "꽃양배추"],
+    ];
+    function sampleItemMatches(name, term) {
+      const n = String(name || "").replace(/\s+/g, "").toLowerCase();
+      const t = String(term || "").replace(/\s+/g, "").toLowerCase();
+      if (!t) return true;
+      const needles = [t];
+      SAMPLE_ITEM_VARIANTS.forEach((group) => {
+        if (group.some((k) => t === k.replace(/\s+/g, "").toLowerCase() || t.includes(k))) {
+          group.forEach((k) => needles.push(k.replace(/\s+/g, "").toLowerCase()));
+        }
+      });
+      return needles.some((x) => n.includes(x));
+    }
     function sampleRows(cond) {
       return SAMPLE_DATA.filter((r) => {
-        const okItem = !cond.item || r.smallname.includes(cond.item);
+        const okItem = sampleItemMatches(r.smallname, cond.item);
         const okMarket = !cond.market || r.whsalcd === cond.market;
         const okOrigin = !cond.origin || originMatches(r.sanname, cond.origin);
         return okItem && okMarket && okOrigin;
