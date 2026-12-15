@@ -15,8 +15,9 @@
 //   · 과거 연도 정산 자료는 바뀌지 않으므로 엣지 캐시에 7일 담아 둡니다(당일·어제는 10분).
 //
 // 응답 행은 /api/auction의 행과 비슷한 모양으로 돌려줍니다(화면이 같은 계산을 쓰도록).
-//   { sanname, whsalcd, std, qty, cost, costMax, costMin }
+//   { sanname, whsalcd, whsalname, cmpname, std, qty, cost, costMax, costMin }
 //   cost = 그 묶음의 평균 경락가(원/상자), qty = 상자 수.
+//   cmpname = 법인명(2026-12-15 추가). 화면의 ③ 날짜별 시세 추이에서 법인별로 거를 때 씁니다.
 // 여러 묶음을 합칠 때는 **물량 가중평균**을 내야 하므로 qty를 함께 씁니다.
 
 const MAFRA_BASE = "http://data.mafra.go.kr:7080/openapi";
@@ -178,7 +179,7 @@ async function fetchSettleDay(dateIso, marketCode, code, apiKey, opts) {
   const cache = edgeCache();
   const key = cache && o.origin
     ? cacheKeyRequest(o.origin, "day", {
-        v: "3", // 캐시 키 판올림(2026-12-07 행 항목 변경)
+        v: "4", // 캐시 키 판올림(2026-12-15 cmpname 추가)
         date: dateIso,
         market: marketCode || "all",
         l: code.large,
@@ -224,6 +225,8 @@ async function fetchSettleDay(dateIso, marketCode, code, apiKey, opts) {
       out.push({
         sanname: mafraText(block, "SANNAME"),
         whsalcd: mafraText(block, "WHSALCD") || m,
+        whsalname: mafraText(block, "WHSALNAME"),
+        cmpname: mafraText(block, "CMPNAME"),
         std: cleanStd(mafraText(block, "STD")),
         qty,
         cost: avg,
