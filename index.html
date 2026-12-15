@@ -4933,7 +4933,14 @@
       if (corpInput) {
         let corpTimer = 0;
         const apply = () => {
-          trendCorp = corpInput.value.trim();
+          const v = corpInput.value.trim();
+          // 이미 이 값으로 그렸으면 다시 그리지 않습니다 — 입력칸을 떠나며 change가 한 번 더
+          // 울릴 때 목록을 다시 만들면, 그 순간 누른 ① 줄의 클릭이 먹히기 때문입니다.
+          if (v === trendCorp) {
+            syncTrendCorpClear();
+            return;
+          }
+          trendCorp = v;
           syncTrendCorpClear();
           paintBreakdown();
           if (trendMode === "years") loadYearly(); else openTrend();
