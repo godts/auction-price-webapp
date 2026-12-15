@@ -1043,6 +1043,26 @@
     .bd-row.pick:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
     .bd-row.pick.on { background: #eef7f1; box-shadow: inset 3px 0 0 var(--primary); padding-left: 8px; }
     .bd-go { margin-top: 4px; color: #2c6b4b; font-size: 12.5px; font-weight: 700; }
+    /* ① 시장·법인 대조표(2026-12-15) — 도매시장×법인 표. 폰에서는 옆으로 밀어 봅니다. */
+    .cmp-filter { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; margin-bottom: 10px; }
+    .cmp-filter .tf-field { flex: 1 1 180px; }
+    .cmp-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    .cmp-table { min-width: 540px; font-size: 14px; }
+    .cmp-table th, .cmp-table td { padding: 9px 7px; }
+    .cmp-table th[data-cs] { cursor: pointer; user-select: none; -webkit-user-select: none; }
+    .cmp-table th[data-cs]:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+    .cmp-table th.sorted { color: var(--primary); }
+    .cmp-ind { margin-left: 3px; font-size: 11px; }
+    .cmp-table td.num, .cmp-table th.num { text-align: right; font-variant-numeric: tabular-nums; }
+    .cmp-table td.cmp-market { font-weight: 700; }
+    .cmp-table tr.cmp-row { cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+    .cmp-table tr.cmp-row:hover td { background: #f6faf7; }
+    .cmp-table tr.cmp-row.on td { background: #eef7f1; font-weight: 800; }
+    .cmp-table tr.cmp-row.on td.cmp-market { box-shadow: inset 3px 0 0 var(--primary); }
+    .cmp-table tr.cmp-row:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+    .cmp-cnt { color: var(--muted); font-weight: 600; }
+    .cmp-table td.cmp-empty { padding: 18px 6px; text-align: center; color: var(--muted); font-size: 14.5px; white-space: normal; }
+    .cmp-hint { margin: 8px 0 0; }
     /* ② 가격대별 물량 분포 — 세로 막대(히스토그램) */
     .hist {
       display: flex;
@@ -1292,6 +1312,10 @@
       .tf-field { flex: 1 1 120px; }
       .tf-field .input { padding: 9px 10px; font-size: 15px; }
       .hist { height: 168px; gap: 3px; }
+      /* 대조표도 폰 폭에 맞춰 글자를 줄이고, 표는 옆으로 밀어 봅니다 */
+      .cmp-table { min-width: 520px; font-size: 13.5px; }
+      .cmp-table th, .cmp-table td { padding: 9px 6px; }
+      .cmp-hint { font-size: 12.5px; }
       .hist-val { font-size: 11.5px; }
       .hist-x { font-size: 10.5px; }
       .bd-avg { font-size: 20px; }
@@ -1492,10 +1516,39 @@
           <div class="an-switch" role="group" aria-label="비교 기준 고르기">
             <button type="button" class="an-chip active" data-bd="market" aria-pressed="true">도매시장별</button>
             <button type="button" class="an-chip" data-bd="corp" aria-pressed="false">법인별</button>
+            <button type="button" class="an-chip" data-bd="compare" aria-pressed="false">시장·법인 대조표</button>
           </div>
           <p class="an-key" id="anBdKey"></p>
           <div class="bd-list" id="bdList"></div>
           <button type="button" class="an-more hide" id="bdMore"></button>
+          <!-- 시장·법인 대조표(2026-12-15) — 도매시장×법인 쌍으로 평균·최고·최저·물량을 나란히 봅니다.
+               위 도매시장 칸으로 한 시장만 골라 그 안의 법인끼리 비교할 수 있고,
+               줄을 누르면 ③ 시세 추이에 그 시장·법인이 그대로 걸립니다. -->
+          <div id="bdCompare" class="hide">
+            <div class="cmp-filter">
+              <label class="tf-field">
+                <span class="tf-lab">도매시장</span>
+                <select id="cmpMarketSelect" class="input" aria-label="대조표에 볼 도매시장"></select>
+              </label>
+            </div>
+            <div class="table-wrap cmp-wrap">
+              <table class="mini-table cmp-table" id="cmpTable">
+                <thead>
+                  <tr>
+                    <th scope="col" data-cs="market" tabindex="0" aria-sort="none">도매시장<span class="cmp-ind"></span></th>
+                    <th scope="col" data-cs="corp" tabindex="0" aria-sort="none">법인<span class="cmp-ind"></span></th>
+                    <th scope="col" class="num" data-cs="avg" tabindex="0" aria-sort="none">평균가<span class="cmp-ind"></span></th>
+                    <th scope="col" class="num" data-cs="max" tabindex="0" aria-sort="none">최고가<span class="cmp-ind"></span></th>
+                    <th scope="col" class="num" data-cs="min" tabindex="0" aria-sort="none">최저가<span class="cmp-ind"></span></th>
+                    <th scope="col" class="num" data-cs="qty" tabindex="0" aria-sort="none">물량(건수)<span class="cmp-ind"></span></th>
+                  </tr>
+                </thead>
+                <tbody id="cmpBody"></tbody>
+              </table>
+            </div>
+            <button type="button" class="an-more hide" id="cmpMore"></button>
+            <p class="an-desc cmp-hint">줄을 누르면 그 도매시장·법인으로 ③ 시세 추이를 그립니다. 머리글을 누르면 그 열 기준으로 정렬합니다.</p>
+          </div>
         </section>
 
         <section class="an-card" aria-labelledby="anHistTitle">
@@ -3641,9 +3694,14 @@
     const TAB_LIST = "list";
     const TAB_ANALYSIS = "analysis";
     let resultTab = TAB_LIST;
-    let bdMode = "market";   // market = 도매시장별, corp = 법인별
+    let bdMode = "market";   // market = 도매시장별, corp = 법인별, compare = 시장·법인 대조표
     let bdExpanded = false;
     const BD_FIRST_SHOW = 8; // ①에서 처음에 보여 줄 줄 수
+    // 시장·법인 대조표(2026-12-15) — 정렬 기준·펼침·도매시장 필터
+    let cmpExpanded = false;
+    let cmpMarket = "";                                  // 대조표 전용 도매시장 코드("" = 전체)
+    let cmpSort = { key: "avg", dir: -1 };               // 기본: 평균가 내림차순
+    const CMP_FIRST_SHOW = 12;                            // 전체 도매시장일 때 처음 보여 줄 행 수
 
     function setResultTab(next) {
       const isA = next === TAB_ANALYSIS;
@@ -3753,7 +3811,17 @@
       const listEl = document.getElementById("bdList");
       const keyEl = document.getElementById("anBdKey");
       const moreBtn = document.getElementById("bdMore");
+      const cmpBox = document.getElementById("bdCompare");
       if (!listEl || !keyEl) return;
+      // 대조표를 고르면 목록 대신 표를 그립니다(두 보기는 한 자리를 나눠 씁니다).
+      if (cmpBox) cmpBox.classList.toggle("hide", bdMode !== "compare");
+      if (bdMode === "compare") {
+        listEl.classList.add("hide");
+        if (moreBtn) moreBtn.classList.add("hide");
+        paintCompare();
+        return;
+      }
+      listEl.classList.remove("hide");
       const isMarket = bdMode === "market";
       const rows = viewRows().filter((r) => !r.outlier && Number(r.cost) > 0);
       const map = new Map();
@@ -3811,6 +3879,135 @@
       if (moreBtn) {
         moreBtn.classList.toggle("hide", groups.length <= BD_FIRST_SHOW && !bdExpanded);
         moreBtn.textContent = bdExpanded ? "접기" : `더 보기 (${fmt(Math.max(0, groups.length - shown.length))}곳 더)`;
+      }
+    }
+
+    // ── ① 시장·법인 대조표(2026-12-15) ─────────────────────────────
+    // ①의 기본 두 보기와 같은 기준(viewRows → 이상치·0원 제외)으로 (도매시장, 법인) 쌍을
+    // 묶어 평균·최고·최저·물량·건수를 표로 나란히 봅니다. 도매시장 칸으로 한 시장만
+    // 골라 그 안의 법인끼리 비교할 수 있고, 줄을 누르면 ③ 시세 추이의 시장·법인 조건이 됩니다.
+    function compareGroupsOf(rows) {
+      const map = new Map();
+      rows.forEach((r) => {
+        const market = String(r.whsalname || "").trim();
+        const corp = String(r.cmpname || "").trim();
+        if (!market || !corp) return;
+        const code = String(r.whsalcd || "").trim();
+        const key = `${code}|${market}|${corp}`;
+        if (!map.has(key)) map.set(key, { code, market, corp, costs: [], qty: 0, count: 0 });
+        const g = map.get(key);
+        g.costs.push(Number(r.cost));
+        g.qty += Number(r.qty || 0);
+        g.count += 1;
+      });
+      return Array.from(map.values()).map((g) => ({
+        code: g.code,
+        market: g.market,
+        corp: g.corp,
+        avg: Math.round(g.costs.reduce((s, v) => s + v, 0) / g.costs.length),
+        max: Math.round(Math.max.apply(null, g.costs)),
+        min: Math.round(Math.min.apply(null, g.costs)),
+        qty: g.qty,
+        count: g.count,
+      }));
+    }
+
+    function compareSorted(groups) {
+      const k = cmpSort.key;
+      const dir = cmpSort.dir;
+      const isText = k === "market" || k === "corp";
+      return groups.slice().sort((a, b) => {
+        if (isText) {
+          const c = String(a[k]).localeCompare(String(b[k]), "ko");
+          return c * dir || b.count - a.count || a.corp.localeCompare(b.corp, "ko");
+        }
+        // 같은 값이면 거래가 많은 쪽을 위로, 그다음 이름 순서로 흔들리지 않게 고정합니다.
+        return (Number(a[k]) - Number(b[k])) * dir || b.count - a.count || a.market.localeCompare(b.market, "ko") || a.corp.localeCompare(b.corp, "ko");
+      });
+    }
+
+    // 지금 ③에 걸린 시장·법인과 맞는 줄인지 — 둘 다 걸렸으면 그 짝만, 하나만 걸렸으면 그 조건에 맞는 줄.
+    function compareRowOn(g) {
+      const marketOn = !trendMarket || trendMarket === g.code;
+      const corpOn = !normCorp(trendCorp) || normCorp(trendCorp) === normCorp(g.corp);
+      return !!((trendMarket || normCorp(trendCorp)) && marketOn && corpOn);
+    }
+
+    function paintCompare() {
+      const body = document.getElementById("cmpBody");
+      const keyEl = document.getElementById("anBdKey");
+      const sel = document.getElementById("cmpMarketSelect");
+      const moreBtn = document.getElementById("cmpMore");
+      if (!body) return;
+      const all = compareGroupsOf(viewRows().filter((r) => !r.outlier && Number(r.cost) > 0));
+
+      // 도매시장 칸 — 지금 조회 결과에 있는 시장만 이름 순으로 넣습니다.
+      const markets = [];
+      const seen = new Set();
+      all.forEach((g) => {
+        if (seen.has(g.code)) return;
+        seen.add(g.code);
+        markets.push({ code: g.code, name: g.market });
+      });
+      markets.sort((a, b) => a.name.localeCompare(b.name, "ko"));
+      if (cmpMarket && !seen.has(cmpMarket)) cmpMarket = ""; // 품목·규격을 바꿔 없어진 시장이면 전체로
+      if (sel) {
+        sel.innerHTML = `<option value="">전체 도매시장</option>${markets
+          .map((m) => `<option value="${esc(m.code)}">${esc(m.name)}</option>`)
+          .join("")}`;
+        sel.value = cmpMarket || "";
+      }
+
+      // 머리글 — 지금 정렬 기준에만 화살표를 남깁니다.
+      Array.prototype.forEach.call(document.querySelectorAll("#cmpTable th[data-cs]"), (th) => {
+        const on = th.dataset.cs === cmpSort.key;
+        th.classList.toggle("sorted", on);
+        th.setAttribute("aria-sort", on ? (cmpSort.dir < 0 ? "descending" : "ascending") : "none");
+        const ind = th.querySelector(".cmp-ind");
+        if (ind) ind.textContent = on ? (cmpSort.dir < 0 ? " ▼" : " ▲") : "";
+      });
+
+      const filtered = cmpMarket ? all.filter((g) => g.code === cmpMarket) : all;
+      if (!filtered.length) {
+        body.innerHTML = `<tr><td class="cmp-empty" colspan="6">${
+          all.length ? "고른 도매시장에는 대조할 법인 거래가 없습니다." : "대조할 시장·법인별 경락 내역이 없습니다."
+        }</td></tr>`;
+        if (keyEl) keyEl.textContent = "";
+        if (moreBtn) moreBtn.classList.add("hide");
+        return;
+      }
+
+      const sorted = compareSorted(filtered);
+      // 도매시장을 하나 골랐으면 그 안의 법인을 다 보여 주고, 전체일 때만 12줄씩 접습니다.
+      const showAll = !!cmpMarket || cmpExpanded;
+      const shown = showAll ? sorted : sorted.slice(0, CMP_FIRST_SHOW);
+      body.innerHTML = shown
+        .map((g) => {
+          const on = compareRowOn(g);
+          return `<tr class="cmp-row pick${on ? " on" : ""}" data-market="${esc(g.code)}" data-corp="${esc(g.corp)}" tabindex="0">
+          <td class="cmp-market">${esc(g.market)}</td>
+          <td class="cmp-corp">${esc(g.corp)}</td>
+          <td class="num">${fmt(g.avg)}</td>
+          <td class="num">${fmt(g.max)}</td>
+          <td class="num">${fmt(g.min)}</td>
+          <td class="num">${fmt(g.qty)}상자 <span class="cmp-cnt">· ${fmt(g.count)}건</span></td>
+        </tr>`;
+        })
+        .join("");
+
+      if (moreBtn) {
+        moreBtn.classList.toggle("hide", !!cmpMarket || sorted.length <= CMP_FIRST_SHOW);
+        moreBtn.textContent = cmpExpanded ? "접기" : `더 보기 (${fmt(Math.max(0, sorted.length - shown.length))}곳 더)`;
+      }
+
+      // 요약 — 몇 곳을 대조했는지, 평균가가 가장 높은 곳이 어디인지 한 줄로.
+      if (keyEl) {
+        const marketCount = new Set(filtered.map((g) => g.code)).size;
+        const corpCount = new Set(filtered.map((g) => normCorp(g.corp))).size;
+        const top = filtered.slice().sort((a, b) => b.avg - a.avg)[0];
+        keyEl.innerHTML = cmpMarket
+          ? `도매시장 <b>${esc(top.market)}</b> 안 법인 <b>${fmt(corpCount)}곳</b>을 대조했습니다. 평균 단가가 가장 높은 법인은 <b>${esc(top.corp)}</b> — <b>${fmt(top.avg)}원</b>입니다.`
+          : `도매시장 <b>${fmt(marketCount)}곳</b>·법인 <b>${fmt(corpCount)}곳</b>을 대조했습니다. 평균 단가가 가장 높은 곳은 <b>${esc(top.market)} ${esc(top.corp)}</b> — <b>${fmt(top.avg)}원</b>입니다.`;
       }
     }
 
@@ -4232,23 +4429,24 @@
     }
 
     // ①의 시장·법인 줄을 누르면 ③의 시장·법인 조건으로 넣고 그 자리에서 다시 그립니다.
+    // 대조표 줄은 시장과 법인을 함께 들고 있어 둘 다 넣습니다(2026-12-15).
     function applyBreakdownPick(row) {
       if (!row) return;
       const market = row.dataset.market || "";
       const corp = row.dataset.corp || "";
+      if (!market && !corp) return;
       if (market) {
         trendMarket = market;
         trendMarketUserSet = true;
         const sel = document.getElementById("trendMarketSelect");
         if (sel) sel.value = market;
-      } else if (corp) {
+      }
+      if (corp) {
         trendCorp = corp;
         const input = document.getElementById("trendCorpInput");
         if (input) input.value = corp;
         syncTrendCorpClear();
         paintTrendCorpList();
-      } else {
-        return;
       }
       paintBreakdown(); // 고른 줄에 표시를 남깁니다
       const title = document.getElementById("anTrendTitle");
@@ -4883,12 +5081,27 @@
       const view = document.getElementById("analysisView");
       if (!view) return;
       view.addEventListener("click", (e) => {
+        // 대조표 머리글 — 누른 열 기준으로 정렬(같은 열을 다시 누르면 오름/내림 전환)
+        const th = e.target.closest("#cmpTable th[data-cs]");
+        if (th) {
+          const key = th.dataset.cs;
+          if (cmpSort.key === key) cmpSort.dir = -cmpSort.dir;
+          else cmpSort = { key, dir: key === "market" || key === "corp" ? 1 : -1 };
+          paintCompare();
+          return;
+        }
+        if (e.target.closest("#cmpMore")) {
+          cmpExpanded = !cmpExpanded;
+          paintCompare();
+          return;
+        }
         const bd = e.target.closest(".an-chip[data-bd]");
         if (bd) {
-          const next = bd.dataset.bd === "corp" ? "corp" : "market";
+          const next = bd.dataset.bd === "corp" || bd.dataset.bd === "compare" ? bd.dataset.bd : "market";
           if (next !== bdMode) {
             bdMode = next;
             bdExpanded = false;
+            cmpExpanded = false;
             paintBreakdownChips();
             paintBreakdown();
           }
@@ -4903,6 +5116,12 @@
         const pick = e.target.closest(".bd-row.pick");
         if (pick) {
           applyBreakdownPick(pick);
+          return;
+        }
+        // 대조표 줄 — 시장·법인을 함께 ③에 넣습니다.
+        const cmpPick = e.target.closest(".cmp-row.pick");
+        if (cmpPick) {
+          applyBreakdownPick(cmpPick);
           return;
         }
         if (e.target.closest("#bdMore")) {
@@ -4925,7 +5144,16 @@
       // ① 줄을 키보드(Enter·Space)로도 고를 수 있게
       view.addEventListener("keydown", (e) => {
         if (e.key !== "Enter" && e.key !== " " && e.key !== "Spacebar") return;
-        const pick = e.target.closest(".bd-row.pick");
+        const th = e.target.closest("#cmpTable th[data-cs]");
+        if (th) {
+          e.preventDefault();
+          const key = th.dataset.cs;
+          if (cmpSort.key === key) cmpSort.dir = -cmpSort.dir;
+          else cmpSort = { key, dir: key === "market" || key === "corp" ? 1 : -1 };
+          paintCompare();
+          return;
+        }
+        const pick = e.target.closest(".bd-row.pick") || e.target.closest(".cmp-row.pick");
         if (!pick) return;
         e.preventDefault();
         applyBreakdownPick(pick);
@@ -4940,6 +5168,15 @@
           trendMarketUserSet = true;
           paintBreakdown();
           if (trendMode === "years") loadYearly(); else openTrend();
+        });
+      }
+      // ① 대조표의 도매시장 칸 — 한 시장만 골라 그 안의 법인끼리 비교합니다(③ 조건은 건드리지 않음).
+      const cmpSel = document.getElementById("cmpMarketSelect");
+      if (cmpSel) {
+        cmpSel.addEventListener("change", () => {
+          cmpMarket = cmpSel.value || "";
+          cmpExpanded = false;
+          paintCompare();
         });
       }
       // ③ 법인 — 글자를 칠 때마다 0.45초 쉬었다가 한 번만 다시 그리고, Enter면 바로 그립니다.
