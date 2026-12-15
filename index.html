@@ -4544,7 +4544,7 @@
       chartEl.innerHTML = points.length
         ? trendChartHtml(points, chartW, span)
         : `<p class="an-empty">${trend.loading ? "그래프를 그리는 중입니다…" : trend.cond.corp ? `이 기간에 법인 “${esc(trend.cond.corp)}”의 경락 내역이 없습니다.` : "이 기간에 경락 내역이 없습니다."}</p>`;
-      if (sumEl) sumEl.innerHTML = trendSummaryHtml(points);
+      if (sumEl) sumEl.innerHTML = trendSummaryHtml(points, span);
       if (tableEl) tableEl.innerHTML = points.length ? trendTableHtml(points, span) + trendTableNote(points) : "";
       if (sumHead) sumHead.textContent = `날짜별 숫자 보기 (${fmt(points.length)}일)`;
     }
@@ -4617,7 +4617,11 @@
         const step = Math.max(1, Math.ceil(points.length / 5));
         const idxs = [];
         for (let i = 0; i < points.length; i += step) idxs.push(i);
-        if (idxs[idxs.length - 1] !== points.length - 1) idxs.push(points.length - 1);
+        // 마지막 점 글자가 바로 앞 글자와 겹치면 앞 글자를 빼고 마지막만 남깁니다.
+        if (idxs[idxs.length - 1] !== points.length - 1) {
+          if (points.length - 1 - idxs[idxs.length - 1] < Math.max(2, step * 0.6)) idxs.pop();
+          idxs.push(points.length - 1);
+        }
         idxs.forEach((i) => {
           const anchor = i === 0 ? "start" : i === points.length - 1 ? "end" : "middle";
           el.push('<text x="' + xOf(i).toFixed(1) + '" y="' + (H - 8) + '" text-anchor="' + anchor
@@ -4656,25 +4660,29 @@
       );
     }
 
-    function trendSummaryHtml(points) {
+    function trendSummaryHtml(points, spanDays) {
       if (!points.length) return "";
+      const span = spanDays || 0;
+      const lab = (ymd) => (span > 200 ? isoOfYmd(ymd) : mmddOf(ymd));
       const last = points[points.length - 1];
       const prev = points.length > 1 ? points[points.length - 2] : null;
       const first = points[0];
+      const sampled = !!trend && trend.step > 1;
       const cells = [];
-      cells.push(`<div class="ts-item"><div class="ts-lab">최근 거래일 평균 (${mmddOf(last.ymd)})</div><div class="ts-val">${fmt(last.avg)}원</div></div>`);
+      cells.push(`<div class="ts-item"><div class="ts-lab">최근 거래일 평균 (${lab(last.ymd)})</div><div class="ts-val">${fmt(last.avg)}원</div></div>`);
       if (prev) {
         const d = last.avg - prev.avg;
-        cells.push(`<div class="ts-item"><div class="ts-lab">바로 전 거래일(${mmddOf(prev.ymd)})보다</div><div class="ts-val ${d > 0 ? "up" : d < 0 ? "down" : "flat"}">${d > 0 ? "▲" : d < 0 ? "▼" : "―"} ${fmt(Math.abs(d))}원${pctOfBase(d, prev.avg)}</div></div>`);
+        const lab2 = sampled ? `지난 조회일(${lab(prev.ymd)})` : `바로 전 거래일(${lab(prev.ymd)})`;
+        cells.push(`<div class="ts-item"><div class="ts-lab">${lab2}보다</div><div class="ts-val ${d > 0 ? "up" : d < 0 ? "down" : "flat"}">${d > 0 ? "▲" : d < 0 ? "▼" : "―"} ${fmt(Math.abs(d))}원${pctOfBase(d, prev.avg)}</div></div>`);
       }
       if (first && first.ymd !== last.ymd) {
         const d = last.avg - first.avg;
-        cells.push(`<div class="ts-item"><div class="ts-lab">기간 처음(${mmddOf(first.ymd)})보다</div><div class="ts-val ${d > 0 ? "up" : d < 0 ? "down" : "flat"}">${d > 0 ? "▲" : d < 0 ? "▼" : "―"} ${fmt(Math.abs(d))}원${pctOfBase(d, first.avg)}</div></div>`);
+        cells.push(`<div class="ts-item"><div class="ts-lab">기간 처음(${lab(first.ymd)})보다</div><div class="ts-val ${d > 0 ? "up" : d < 0 ? "down" : "flat"}">${d > 0 ? "▲" : d < 0 ? "▼" : "―"} ${fmt(Math.abs(d))}원${pctOfBase(d, first.avg)}</div></div>`);
       }
       const hiP = points.reduce((a, b) => (b.avg > a.avg ? b : a), points[0]);
       const loP = points.reduce((a, b) => (b.avg < a.avg ? b : a), points[0]);
-      cells.push(`<div class="ts-item"><div class="ts-lab">기간 중 가장 비쌌던 날</div><div class="ts-val">${mmddOf(hiP.ymd)} · ${fmt(hiP.avg)}원</div></div>`);
-      cells.push(`<div class="ts-item"><div class="ts-lab">기간 중 가장 쌌던 날</div><div class="ts-val">${mmddOf(loP.ymd)} · ${fmt(loP.avg)}원</div></div>`);
+      cells.push(`<div class="ts-item"><div class="ts-lab">기간 중 가장 비쌌던 날</div><div class="ts-val">${lab(hiP.ymd)} · ${fmt(hiP.avg)}원</div></div>`);
+      cells.push(`<div class="ts-item"><div class="ts-lab">기간 중 가장 쌌던 날</div><div class="ts-val">${lab(loP.ymd)} · ${fmt(loP.avg)}원</div></div>`);
       return cells.join("");
     }
 
