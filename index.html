@@ -5539,7 +5539,7 @@
       const bits = [];
       if (hist) {
         const mixed = hist < points.length;
-        bits.push(`${mixed ? "최근 30일은 실시간 자료, 그보다 오래된 날은 " : ""}정산 자료로 채웠습니다. 정산 자료의 ‘건수’는 경락 건수가 아니라 시장·법인·산지 묶음 수입니다.`);
+        bits.push(`${mixed ? "최근 30일은 실시간 자료, 그보다 오래된 날은 " : ""}정산 자료로 채웠습니다. 정산 자료의 ‘건수’는 경락 건수가 아니라 시장·법인·산지 묶음 수이고, 물량도 정산이 끝난 거래만 담겨 같은 날 실시간 자료보다 적게 잡릴 수 있습니다.`);
       }
       bits.push(`물량은 상자 수, 증감은 ${qtyDeltaWord()} 변화입니다.`);
       return `<p class="an-desc" style="margin:8px 0 0">${bits.join(" ")}</p>`;
