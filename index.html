@@ -1086,6 +1086,36 @@
     }
     .cmp-table td.cmp-empty { padding: 18px 6px; text-align: center; color: var(--muted); font-size: 14.5px; white-space: normal; }
     .cmp-hint { margin: 8px 0 0; }
+    .cmp-share { color: #2c6b4b; font-size: 12.5px; font-weight: 700; }
+    /* 소량 배지(2026-12-16) — 거래 5건 미만 또는 전체 물량 1% 미만인 묶음에 붙입니다. */
+    .minor-badge {
+      display: inline-block;
+      margin-left: 5px;
+      padding: 1px 6px 2px;
+      border: 1px solid #f0c36d;
+      border-radius: 999px;
+      background: #fff6e0;
+      color: #8a5a00;
+      font-size: 11.5px;
+      font-weight: 800;
+      line-height: 1.35;
+      vertical-align: 2px;
+      white-space: nowrap;
+    }
+    /* ① 소량 포함 토글 — 기본 꺼짐. 켜면 칩이 초록으로 처지고 왼쪽 네모가 채워집니다. */
+    .an-minor-row { align-items: center; margin-bottom: 10px; }
+    .an-toggle { display: inline-flex; align-items: center; gap: 7px; }
+    .an-toggle::before {
+      content: "";
+      flex: 0 0 auto;
+      width: 13px;
+      height: 13px;
+      border: 2px solid currentColor;
+      border-radius: 3px;
+      box-sizing: border-box;
+    }
+    .an-toggle.active::before { background: #fff; }
+    .an-minor-hint { color: var(--muted); font-size: 12.5px; line-height: 1.4; word-break: keep-all; }
     /* ② 가격대별 물량 분포 — 세로 막대(히스토그램) */
     .hist {
       display: flex;
@@ -1535,7 +1565,7 @@
 
         <section class="an-card" aria-labelledby="anBdTitle">
           <h2 class="an-title" id="anBdTitle">① 시장·법인별 단가 비교</h2>
-          <p class="an-desc">어느 도매시장·법인이 비싸게 팔았는지 평균 단가가 높은 순서로 보여 줍니다. 기간을 1주일·1개월·3개월로 묶어 볼 수 있고, 줄을 누르면 그 시장·법인으로 ③ 그래프를 같은 기간으로 바로 그립니다.</p>
+          <p class="an-desc">어느 도매시장·법인이 비싸게 팔았는지 평균 단가가 높은 순서로 보여 줍니다. 평균은 물량으로 가중한 값이며, 거래가 5건 미만이거나 전체 물량의 1% 미만인 ‘소량’은 기본으로 빼고 주력만 보여 줍니다(‘소량 포함’을 켜면 함께 봅니다). 기간을 1주일·1개월·3개월로 묶어 볼 수 있고, 줄을 누르면 그 시장·법인으로 ③ 그래프를 같은 기간으로 바로 그립니다.</p>
           <!-- ① 집계 기간(2026-12-15) — 조회일 하루가 아니라 1주일·1개월·3개월·직접 설정 기간으로
                묶어 도매시장별·법인별·대조표를 계산합니다. 조회일은 이미 받아 둔 자료라 바로 그리고,
                기간을 고르면 ③ 날짜별 추이와 같은 원천·캐시로 그 기간의 날짜별 자료를 모읍니다. -->
@@ -1560,6 +1590,11 @@
             <button type="button" class="an-chip" data-bd="corp" aria-pressed="false">법인별</button>
             <button type="button" class="an-chip" data-bd="compare" aria-pressed="false">시장·법인 대조표</button>
           </div>
+          <!-- 소량 포함 토글(2026-12-16) — 기본 꺼짐(소량 빼고 주력만). 켜면 소량까지 합쳐 비교합니다. -->
+          <div class="an-switch an-minor-row" role="group" aria-label="소량 거래 포함 여부">
+            <button type="button" class="an-chip an-toggle" id="bdMinorToggle" role="switch" aria-checked="false" aria-pressed="false">소량 포함</button>
+            <span class="an-minor-hint" id="bdMinorHint">소량(5건 미만 또는 물량 1% 미만)은 빼고 주력만 보여 줍니다</span>
+          </div>
           <p class="an-key" id="anBdKey"></p>
           <div class="bd-list" id="bdList"></div>
           <button type="button" class="an-more hide" id="bdMore"></button>
@@ -1582,7 +1617,7 @@
                     <th scope="col" class="num" data-cs="avg" tabindex="0" aria-sort="none">평균가<span class="cmp-ind"></span></th>
                     <th scope="col" class="num" data-cs="max" tabindex="0" aria-sort="none">최고가<span class="cmp-ind"></span></th>
                     <th scope="col" class="num" data-cs="min" tabindex="0" aria-sort="none">최저가<span class="cmp-ind"></span></th>
-                    <th scope="col" class="num" data-cs="qty" tabindex="0" aria-sort="none">물량(건수)<span class="cmp-ind"></span></th>
+                    <th scope="col" class="num" data-cs="qty" tabindex="0" aria-sort="none">물량(건수)·비중<span class="cmp-ind"></span></th>
                   </tr>
                 </thead>
                 <tbody id="cmpBody"></tbody>
@@ -3349,18 +3384,77 @@
       );
     }
 
+    // ── 평균 기준 통일 · 소량 판정 (2026-12-16) ───────────────────
+    // 상단 요약·① 도매시장별·법인별·대조표·③ 시세 추이 모두 **물량 가중 평균**을 씁니다.
+    //   평균 = Σ(cost × qty) / Σ(qty). qty가 0 이하인 건은 가중에서 빼고,
+    //   qty > 0인 건이 하나도 없으면 건수 단순 평균으로 안전하게 대신합니다.
+    // 소량 판정 — 거래가 5건 미만이거나 전체 물량의 1% 미만인 묶음.
+    // 아래 [PRICE-ANALYSIS-PURE] 표시 사이의 순수 함수는 단위 테스트
+    // (scripts/test-analysis-avg.mjs)가 index.html에서 그대로 뽑아 검증합니다.
+    // [PRICE-ANALYSIS-PURE:START]
+    const MINOR_MIN_COUNT = 5;   // 소량: 거래 5건 미만
+    const MINOR_MIN_SHARE = 1;   // 또는 전체 물량의 1% 미만
+
+    function weightedAvgOf(rows) {
+      let amt = 0;
+      let wsum = 0;
+      let sum = 0;
+      let n = 0;
+      (rows || []).forEach((r) => {
+        const c = Number(r.cost);
+        if (!isFinite(c)) return;
+        const q = Number(r.qty || 0);
+        n += 1;
+        sum += c;
+        if (q > 0) { amt += c * q; wsum += q; }
+      });
+      if (!n) return null;
+      return Math.round(wsum > 0 ? amt / wsum : sum / n);
+    }
+
+    // groups의 각 항목에 share(전체 물량 대비 %, 물량 합이 0이면 null)와 minor(소량 여부)를 붙입니다.
+    function markMinorGroups(groups) {
+      let totalQty = 0;
+      (groups || []).forEach((g) => { if (Number(g.qty) > 0) totalQty += Number(g.qty); });
+      (groups || []).forEach((g) => {
+        const q = Number(g.qty) > 0 ? Number(g.qty) : 0;
+        const share = totalQty > 0 ? (q / totalQty) * 100 : null;
+        g.share = share;
+        g.minor = Number(g.count) < MINOR_MIN_COUNT || (share != null && share < MINOR_MIN_SHARE);
+      });
+      return groups;
+    }
+
+    // 소량 포함 토글 상태를 반영해 '지금 보여 줄 묶음'과 안내 상태를 정합니다.
+    //   · 토글 켜짐 → 전체
+    //   · 토글 꺼짐 → 주력만. 단, 주력이 하나도 없으면(모두 소량) 빈 화면 대신 전체를 보여 줍니다.
+    function minorViewOf(groups, includeMinor) {
+      const all = groups || [];
+      const main = all.filter((g) => !g.minor);
+      const minor = all.filter((g) => g.minor);
+      const allMinor = main.length === 0 && minor.length > 0;
+      const visible = includeMinor || allMinor ? all : main;
+      return { all, main, minor, visible, allMinor, excluded: includeMinor || allMinor ? 0 : minor.length };
+    }
+
+    // 물량 비중 표기 — "전체의 40.1%" (물량 값이 없으면 빈 문자열)
+    function shareLabel(share) {
+      return share == null ? "" : `전체의 ${share.toFixed(1)}%`;
+    }
+    // [PRICE-ANALYSIS-PURE:END]
+
     // 요약 카드 숫자 — 예전과 같이 이상치를 뺀 정상 거래로 계산합니다.
+    // 평균은 ①·③과 같은 물량 가중 평균입니다(2026-12-16).
     function computeStats(rows) {
       const normals = rows.filter((r) => !r.outlier);
       const statRows = normals.length ? normals : rows;
       const priced = statRows.filter((r) => Number(r.cost) > 0);
       const minBase = priced.length ? priced : statRows;
-      const sum = statRows.reduce((s, r) => s + Number(r.cost || 0), 0);
       return {
         count: rows.length,
         qty: rows.reduce((s, r) => s + Number(r.qty || 0), 0),
         outliers: rows.filter((r) => r.outlier),
-        avg: statRows.length ? Math.round(sum / statRows.length) : null,
+        avg: weightedAvgOf(statRows),
         maxRow: statRows.length
           ? statRows.reduce((a, b) => (Number(b.cost) > Number(a.cost) ? b : a), statRows[0])
           : null,
@@ -3697,15 +3791,15 @@
 
       // 평균 경락가 부연 설명 — 어느 규격 기준인지 반드시 밝혀 오해가 없게 합니다.
       const note = [];
-      if (basisStd) note.push(`${basisStd} 기준`);
+      if (basisStd) note.push(`${basisStd} 기준 · 물량 가중`);
       if (wholeAvg != null) note.push(`전체 평균 ${fmt(wholeAvg)}원`);
       if (!selectedStd && moreThanShown) note.push(`표시된 ${fmt(allRows.length)}건 기준`);
       if (st.outliers.length) note.push(`이상치 ${fmt(st.outliers.length)}건 제외`);
       document.getElementById("avgNote").textContent = note.length
         ? note.join(" · ")
         : moreThanShown
-          ? `표시된 ${fmt(allRows.length)}건 기준`
-          : "선택 조건 기준";
+          ? `표시된 ${fmt(allRows.length)}건 기준 · 물량 가중`
+          : "선택 조건 기준 · 물량 가중";
 
       if (st.outliers.length) {
         const shown = st.outliers
@@ -3762,6 +3856,8 @@
     let resultTab = TAB_LIST;
     let bdMode = "market";   // market = 도매시장별, corp = 법인별, compare = 시장·법인 대조표
     let bdExpanded = false;
+    // ① 소량 포함 토글(2026-12-16) — 기본은 꺼짐(소량 빼고 주력만). 켜면 소량까지 함께 비교합니다.
+    let bdIncludeMinor = false;
     const BD_FIRST_SHOW = 8; // ①에서 처음에 보여 줄 줄 수
     // 시장·법인 대조표(2026-12-15) — 정렬 기준·펼침·도매시장 필터
     let cmpExpanded = false;
@@ -3922,7 +4018,7 @@
           : `${head} 조회일 자료입니다. ① 시장·법인 비교는 <b>${bdRangeText()}</b> 기간 ${fmt(bdRows().length)}건으로 계산했습니다.`;
         return;
       }
-      el.innerHTML = `${head}${day ? " 기준" : ""} · 위 요약 카드와 같은 기준으로 계산했습니다.`;
+      el.innerHTML = `${head}${day ? " 기준" : ""} · 위 요약 카드와 같은 기준(물량 가중 평균)으로 계산했습니다.`;
     }
 
     function paintBreakdownChips() {
@@ -3932,6 +4028,29 @@
         b.classList.toggle("active", on);
         b.setAttribute("aria-pressed", String(on));
       });
+      paintBdMinorToggle();
+    }
+
+    // ① 소량 포함 토글 — 켜짐/꺼짐 상태와 옆의 짧은 안내를 맞춥니다.
+    function paintBdMinorToggle() {
+      const t = document.getElementById("bdMinorToggle");
+      if (t) {
+        t.classList.toggle("active", bdIncludeMinor);
+        t.setAttribute("aria-checked", String(bdIncludeMinor));
+        t.setAttribute("aria-pressed", String(bdIncludeMinor));
+      }
+      const hint = document.getElementById("bdMinorHint");
+      if (hint) {
+        hint.textContent = bdIncludeMinor
+          ? "소량 거래까지 모두 포함해 비교합니다"
+          : `소량(${MINOR_MIN_COUNT}건 미만 또는 물량 ${MINOR_MIN_SHARE}% 미만)은 빼고 주력만 보여 줍니다`;
+      }
+    }
+
+    function minorBadgeHtml(g) {
+      return g.minor
+        ? ` <span class="minor-badge" title="거래 ${MINOR_MIN_COUNT}건 미만 또는 전체 물량 ${MINOR_MIN_SHARE}% 미만이라 표본이 적습니다">소량</span>`
+        : "";
     }
 
     // ① 도매시장별·법인별 평균 단가 비교 — 평균가가 높은 순서, 막대 길이는 평균가 크기
@@ -3941,6 +4060,7 @@
       const moreBtn = document.getElementById("bdMore");
       const cmpBox = document.getElementById("bdCompare");
       if (!listEl || !keyEl) return;
+      paintBdMinorToggle();
       // 대조표를 고르면 목록 대신 표를 그립니다(두 보기는 한 자리를 나눠 씁니다).
       if (cmpBox) cmpBox.classList.toggle("hide", bdMode !== "compare");
       if (bdMode === "compare") {
@@ -3960,20 +4080,21 @@
         if (!map.has(key)) map.set(key, { name, rows: [] });
         map.get(key).rows.push(r);
       });
-      const groups = Array.from(map.values())
-        .map((g) => {
+      const groups = markMinorGroups(
+        Array.from(map.values()).map((g) => {
           const costs = g.rows.map((r) => Number(r.cost));
           return {
             name: g.name,
             code: isMarket ? g.rows[0].whsalcd || "" : "",
-            avg: Math.round(costs.reduce((s, v) => s + v, 0) / costs.length),
+            // 평균은 물량 가중(2026-12-16) — 소량 고가 1건에 평균이 흔들리지 않게 합니다.
+            avg: weightedAvgOf(g.rows),
             max: Math.round(Math.max.apply(null, costs)),
             min: Math.round(Math.min.apply(null, costs)),
             count: g.rows.length,
             qty: g.rows.reduce((s, r) => s + Number(r.qty || 0), 0),
           };
         })
-        .sort((a, b) => b.avg - a.avg || b.count - a.count || a.name.localeCompare(b.name, "ko"));
+      ).sort((a, b) => (b.avg || 0) - (a.avg || 0) || b.count - a.count || a.name.localeCompare(b.name, "ko"));
 
       if (!groups.length) {
         keyEl.textContent = "";
@@ -3989,31 +4110,43 @@
         return;
       }
       const unit = isMarket ? "도매시장" : "법인";
-      keyEl.innerHTML = `${bdScopePhrase()}${unit} <b>${fmt(groups.length)}곳</b>에서 거래됐습니다. 평균 단가가 가장 높은 곳은 <b>${esc(groups[0].name)}</b> — <b>${fmt(groups[0].avg)}원</b>입니다.`;
-      const top = groups[0].avg || 1;
-      const shown = bdExpanded ? groups : groups.slice(0, BD_FIRST_SHOW);
+      // 소량 포함 토글(2026-12-16): 기본(꺼짐)은 주력만, 모두 소량이면 빈 화면 대신 전체를 보여 줍니다.
+      const mv = minorViewOf(groups, bdIncludeMinor);
+      const listGroups = mv.visible;
+      const totalMinor = mv.minor.length;
+      const topGroup = listGroups[0];
+      const minorNote = mv.allMinor
+        ? ` 모두 소량 기준(${MINOR_MIN_COUNT}건 미만 또는 전체 물량 ${MINOR_MIN_SHARE}% 미만)에 해당해, 빈 화면이 되지 않도록 전체를 그대로 보여 줍니다.`
+        : bdIncludeMinor
+          ? (totalMinor ? ` 소량 <b>${fmt(totalMinor)}곳</b>까지 포함해 비교합니다.` : "")
+          : (totalMinor ? ` 소량 <b>${fmt(mv.excluded)}곳</b>은 빼고 비교합니다(‘소량 포함’을 켜면 함께 봅니다).` : "");
+      const topMinor = topGroup.minor && bdIncludeMinor ? ` (소량 ${fmt(topGroup.count)}건)` : "";
+      keyEl.innerHTML = `${bdScopePhrase()}${unit} <b>${fmt(listGroups.length)}곳</b>에서 거래됐습니다.${minorNote} 평균 단가가 가장 높은 곳은 <b>${esc(topGroup.name)}</b> — <b>${fmt(topGroup.avg)}원</b>${topMinor}입니다.`;
+      const topAvg = topGroup.avg || 1;
+      const shown = bdExpanded ? listGroups : listGroups.slice(0, BD_FIRST_SHOW);
       listEl.innerHTML = shown
         .map((g, i) => {
-          const w = Math.max(3, Math.round((g.avg / top) * 100));
+          const w = Math.max(3, Math.round((g.avg / topAvg) * 100));
           // 줄을 누르면 그 시장·법인으로 ③ 그래프를 바로 그립니다(2026-12-15).
           const on = isMarket
             ? !!g.code && g.code === trendMarket
             : !!normCorp(trendCorp) && normCorp(trendCorp) === normCorp(g.name);
           const attr = isMarket ? ` data-market="${esc(g.code)}"` : ` data-corp="${esc(g.name)}"`;
-          return `<div class="bd-row pick${i === 0 ? " top" : ""}${on ? " on" : ""}"${attr} role="button" tabindex="0">
+          const share = g.share == null ? "" : ` · ${shareLabel(g.share)}`;
+          return `<div class="bd-row pick${i === 0 && !g.minor ? " top" : ""}${on ? " on" : ""}"${attr} role="button" tabindex="0">
           <div class="bd-head">
-            <span class="bd-name"><span class="bd-rank">${i + 1}</span>${esc(g.name)}</span>
+            <span class="bd-name"><span class="bd-rank">${i + 1}</span>${esc(g.name)}${minorBadgeHtml(g)}</span>
             <span class="bd-avg">${fmt(g.avg)}원</span>
           </div>
           <div class="bd-bar"><span style="width:${w}%"></span></div>
-          <div class="bd-meta">최고 ${fmt(g.max)} · 최저 ${fmt(g.min)} · ${fmt(g.qty)}상자 · ${fmt(g.count)}건</div>
+          <div class="bd-meta">최고 ${fmt(g.max)} · 최저 ${fmt(g.min)} · ${fmt(g.qty)}상자${share} · ${fmt(g.count)}건</div>
           <div class="bd-go">${isMarket ? "이 도매시장으로" : "이 법인으로"} ③ 시세 추이 보기 ›</div>
         </div>`;
         })
         .join("");
       if (moreBtn) {
-        moreBtn.classList.toggle("hide", groups.length <= BD_FIRST_SHOW && !bdExpanded);
-        moreBtn.textContent = bdExpanded ? "접기" : `더 보기 (${fmt(Math.max(0, groups.length - shown.length))}곳 더)`;
+        moreBtn.classList.toggle("hide", listGroups.length <= BD_FIRST_SHOW && !bdExpanded);
+        moreBtn.textContent = bdExpanded ? "접기" : `더 보기 (${fmt(Math.max(0, listGroups.length - shown.length))}곳 더)`;
       }
     }
 
@@ -4029,22 +4162,28 @@
         if (!market || !corp) return;
         const code = String(r.whsalcd || "").trim();
         const key = `${code}|${market}|${corp}`;
-        if (!map.has(key)) map.set(key, { code, market, corp, costs: [], qty: 0, count: 0 });
+        if (!map.has(key)) map.set(key, { code, market, corp, rows: [], qty: 0, count: 0 });
         const g = map.get(key);
-        g.costs.push(Number(r.cost));
+        g.rows.push(r);
         g.qty += Number(r.qty || 0);
         g.count += 1;
       });
-      return Array.from(map.values()).map((g) => ({
-        code: g.code,
-        market: g.market,
-        corp: g.corp,
-        avg: Math.round(g.costs.reduce((s, v) => s + v, 0) / g.costs.length),
-        max: Math.round(Math.max.apply(null, g.costs)),
-        min: Math.round(Math.min.apply(null, g.costs)),
-        qty: g.qty,
-        count: g.count,
-      }));
+      // 평균은 물량 가중, 소량·물량 비중은 전체 (시장, 법인) 쌍 물량을 기준으로 붙입니다(2026-12-16).
+      return markMinorGroups(
+        Array.from(map.values()).map((g) => {
+          const costs = g.rows.map((r) => Number(r.cost));
+          return {
+            code: g.code,
+            market: g.market,
+            corp: g.corp,
+            avg: weightedAvgOf(g.rows),
+            max: Math.round(Math.max.apply(null, costs)),
+            min: Math.round(Math.min.apply(null, costs)),
+            qty: g.qty,
+            count: g.count,
+          };
+        })
+      );
     }
 
     function compareSorted(groups) {
@@ -4118,20 +4257,23 @@
         return;
       }
 
-      const sorted = compareSorted(filtered);
+      // 소량 포함 토글(2026-12-16): 기본은 주력 줄만. 모두 소량이면 빈 화면 대신 전체를 보여 줍니다.
+      const mv = minorViewOf(filtered, bdIncludeMinor);
+      const sorted = compareSorted(mv.visible);
       // 도매시장을 하나 골랐으면 그 안의 법인을 다 보여 주고, 전체일 때만 12줄씩 접습니다.
       const showAll = !!cmpMarket || cmpExpanded;
       const shown = showAll ? sorted : sorted.slice(0, CMP_FIRST_SHOW);
       body.innerHTML = shown
         .map((g) => {
           const on = compareRowOn(g);
-          return `<tr class="cmp-row pick${on ? " on" : ""}" data-market="${esc(g.code)}" data-corp="${esc(g.corp)}" tabindex="0">
+          const share = g.share == null ? "" : `<div class="cmp-share">${shareLabel(g.share)}</div>`;
+          return `<tr class="cmp-row pick${g.minor ? " minor" : ""}${on ? " on" : ""}" data-market="${esc(g.code)}" data-corp="${esc(g.corp)}" tabindex="0">
           <td class="cmp-market">${esc(g.market)}</td>
-          <td class="cmp-corp">${esc(g.corp)}</td>
+          <td class="cmp-corp">${esc(g.corp)}${minorBadgeHtml(g)}</td>
           <td class="num">${fmt(g.avg)}</td>
           <td class="num">${fmt(g.max)}</td>
           <td class="num">${fmt(g.min)}</td>
-          <td class="num">${fmt(g.qty)}상자 <span class="cmp-cnt">· ${fmt(g.count)}건</span></td>
+          <td class="num">${fmt(g.qty)}상자 <span class="cmp-cnt">· ${fmt(g.count)}건</span>${share}</td>
         </tr>`;
         })
         .join("");
@@ -4143,12 +4285,19 @@
 
       // 요약 — 몇 곳을 대조했는지, 평균가가 가장 높은 곳이 어디인지 한 줄로.
       if (keyEl) {
-        const marketCount = new Set(filtered.map((g) => g.code)).size;
-        const corpCount = new Set(filtered.map((g) => normCorp(g.corp))).size;
-        const top = filtered.slice().sort((a, b) => b.avg - a.avg)[0];
+        const marketCount = new Set(mv.visible.map((g) => g.code)).size;
+        const corpCount = new Set(mv.visible.map((g) => normCorp(g.corp))).size;
+        const top = mv.visible.slice().sort((a, b) => (b.avg || 0) - (a.avg || 0))[0];
+        const totalMinor = mv.minor.length;
+        const minorNote = mv.allMinor
+          ? ` 모두 소량 기준(${MINOR_MIN_COUNT}건 미만 또는 전체 물량 ${MINOR_MIN_SHARE}% 미만)에 해당해 전체 ${fmt(mv.visible.length)}곳을 그대로 보여 줍니다.`
+          : bdIncludeMinor
+            ? (totalMinor ? ` 소량 <b>${fmt(totalMinor)}곳</b>까지 포함해 대조합니다.` : "")
+            : (totalMinor ? ` 소량 <b>${fmt(mv.excluded)}곳</b>은 빼고 대조합니다(‘소량 포함’을 켜면 함께 봅니다).` : "");
+        const topMinor = top.minor && bdIncludeMinor ? ` (소량 ${fmt(top.count)}건)` : "";
         keyEl.innerHTML = cmpMarket
-          ? `${bdScopePhrase()}도매시장 <b>${esc(top.market)}</b> 안 법인 <b>${fmt(corpCount)}곳</b>을 대조했습니다. 평균 단가가 가장 높은 법인은 <b>${esc(top.corp)}</b> — <b>${fmt(top.avg)}원</b>입니다.`
-          : `${bdScopePhrase()}도매시장 <b>${fmt(marketCount)}곳</b>·법인 <b>${fmt(corpCount)}곳</b>을 대조했습니다. 평균 단가가 가장 높은 곳은 <b>${esc(top.market)} ${esc(top.corp)}</b> — <b>${fmt(top.avg)}원</b>입니다.`;
+          ? `${bdScopePhrase()}도매시장 <b>${esc(top.market)}</b> 안 법인 <b>${fmt(corpCount)}곳</b>을 대조했습니다.${minorNote} 평균 단가가 가장 높은 법인은 <b>${esc(top.corp)}</b> — <b>${fmt(top.avg)}원</b>${topMinor}입니다.`
+          : `${bdScopePhrase()}도매시장 <b>${fmt(marketCount)}곳</b>·법인 <b>${fmt(corpCount)}곳</b>을 대조했습니다.${minorNote} 평균 단가가 가장 높은 곳은 <b>${esc(top.market)} ${esc(top.corp)}</b> — <b>${fmt(top.avg)}원</b>${topMinor}입니다.`;
       }
     }
 
@@ -5143,21 +5292,20 @@
         if (selectedStd) list = list.filter((r) => specKeyOf(r.std) === selectedStd);
         const priced = list.filter((r) => !r.outlier && Number(r.cost) > 0);
         if (!priced.length) return;
-        let amt = 0;
         let qty = 0;
         let mx = 0;
         let mn = Infinity;
         priced.forEach((r) => {
           const c = Number(r.cost);
           const q = Number(r.qty || 0);
-          if (q > 0) { amt += c * q; qty += q; }
+          if (q > 0) qty += q;
           if (c > mx) mx = c;
           if (c < mn) mn = c;
         });
-        const plain = priced.reduce((s, r) => s + Number(r.cost), 0) / priced.length;
+        // 평균은 ①·상단 요약과 같은 공통 함수(물량 가중, 물량이 없으면 건수 평균)로 냅니다.
         out.push({
           ymd,
-          avg: Math.round(qty > 0 ? amt / qty : plain),
+          avg: weightedAvgOf(priced), 
           // 정산 자료의 경락가는 47,933.333처럼 소수가 붙어 내려옵니다. 표·그래프·요약이
           // 모두 이 값을 쓰므로, 만들 때 한 번 정수로 맞춥니다(퍼센트는 따로 계산합니다).
           max: Math.round(mx),
@@ -5563,6 +5711,14 @@
         if (e.target.closest("#cmpMore")) {
           cmpExpanded = !cmpExpanded;
           paintCompare();
+          return;
+        }
+        // ① 소량 포함 토글 — 켜면 소량까지 합쳐 전체를 비교·정렬합니다.
+        if (e.target.closest("#bdMinorToggle")) {
+          bdIncludeMinor = !bdIncludeMinor;
+          bdExpanded = false;
+          cmpExpanded = false;
+          paintBreakdown();
           return;
         }
         const bd = e.target.closest(".an-chip[data-bd]");
