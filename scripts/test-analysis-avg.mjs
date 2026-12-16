@@ -13,7 +13,7 @@ const html = readFileSync(join(root, "index.html"), "utf8");
 const m = html.match(/\/\/ \[PRICE-ANALYSIS-PURE:START\]([\s\S]*?)\/\/ \[PRICE-ANALYSIS-PURE:END\]/);
 assert.ok(m, "index.html에서 [PRICE-ANALYSIS-PURE] 블록을 찾지 못했습니다");
 const api = new Function(
-  `${m[1]}; return { weightedAvgOf, markMinorGroups, minorViewOf, shareLabel, MINOR_MIN_COUNT, MINOR_MIN_SHARE };`
+  `${m[1]}; return { weightedAvgOf, markMinorGroups, minorViewOf, shareLabel, MINOR_MIN_COUNT, MINOR_MIN_SHARE, markQtyDeltas, periodQtyOf, sortPriceGroups, sortVolumeGroups };`
 )();
 
 let pass = 0;
@@ -122,4 +122,86 @@ test("모두 소량이면 토글 꺼짐이어도 빈 화면 대신 전체를 보
   assert.equal(mv.allMinor, true);
   assert.equal(mv.visible.length, 2);
   assert.equal(mv.excluded, 0);
+});
+
+// ── 물량 분석(2026-12-17) ──────────────────────────────────────────
+test("① 물량순 정렬 — 물량 내림차순, 같으면 평균가·건수 순", () => {
+  const groups = [
+    { name: "적음", avg: 90000, qty: 10, count: 1 },
+    { name: "많음", avg: 30000, qty: 900, count: 40 },
+    { name: "비슷많음", avg: 50000, qty: 900, count: 10 },
+  ];
+  const out = api.sortVolumeGroups(groups);
+  assert.deepEqual(out.map((g) => g.name), ["비슷많음", "많음", "적음"]);
+  // 원본 배열은 건드리지 않는다
+  assert.deepEqual(groups.map((g) => g.name), ["적음", "많음", "비슷많음"]);
+});
+
+test("① 가격순 정렬 — 평균가 내림차순, 같으면 건수 많은 쪽", () => {
+  const groups = [
+    { name: "B", avg: 30000, qty: 900, count: 5 },
+    { name: "A", avg: 50000, qty: 10, count: 1 },
+    { name: "C", avg: 50000, qty: 10, count: 7 },
+  ];
+  assert.deepEqual(api.sortPriceGroups(groups).map((g) => g.name), ["C", "A", "B"]);
+});
+
+test("① 정렬 — 값이 같으면 이름 순서로 고정(흔들리지 않게)", () => {
+  const groups = [
+    { name: "나", avg: 1000, qty: 5, count: 2 },
+    { name: "가", avg: 1000, qty: 5, count: 2 },
+  ];
+  assert.deepEqual(api.sortVolumeGroups(groups).map((g) => g.name), ["가", "나"]);
+  assert.deepEqual(api.sortPriceGroups(groups).map((g) => g.name), ["가", "나"]);
+});
+
+test("① 정렬 — 빈 목록·값 없음도 깨지지 않는다", () => {
+  assert.deepEqual(api.sortVolumeGroups([]), []);
+  assert.deepEqual(api.sortPriceGroups(null), []);
+  const out = api.sortVolumeGroups([{ name: "A" }, { name: "B", qty: null, avg: null }]);
+  assert.deepEqual(out.map((g) => g.name), ["A", "B"]);
+});
+
+test("③ 물량 증감 — 직전 점(거래일) 대비 %, 첫 점은 null", () => {
+  const pts = api.markQtyDeltas([
+    { ymd: "20261214", qty: 1000 },
+    { ymd: "20261215", qty: 1200 },
+    { ymd: "20261216", qty: 900 },
+  ]);
+  assert.equal(pts[0].qtyPrev, null);
+  assert.equal(pts[0].qtyPct, null);
+  assert.equal(pts[1].qtyPrev, 1000);
+  assert.equal(pts[1].qtyPct, 20);
+  assert.equal(pts[2].qtyPct, -25);
+});
+
+test("③ 물량 증감 — 앞 점 물량이 0이면 %를 내지 않는다(0으로 나누지 않음)", () => {
+  const pts = api.markQtyDeltas([
+    { ymd: "20261215", qty: 0 },
+    { ymd: "20261216", qty: 500 },
+  ]);
+  assert.equal(pts[1].qtyPrev, 0);
+  assert.equal(pts[1].qtyPct, null);
+});
+
+test("③ 물량 증감 — 한 점뿐이면 증감 없음", () => {
+  const pts = api.markQtyDeltas([{ ymd: "20261216", qty: 459 }]);
+  assert.equal(pts[0].qtyPct, null);
+});
+
+test("③ 기간 일평균 물량 — 물량이 있는 거래일만 센다", () => {
+  const q = api.periodQtyOf([
+    { qty: 1000 },
+    { qty: 0 },      // 빈 날은 평균에서 제외
+    { qty: 2000 },
+  ]);
+  assert.equal(q.days, 2);
+  assert.equal(q.sum, 3000);
+  assert.equal(q.avg, 1500);
+});
+
+test("③ 기간 일평균 물량 — 자료가 없으면 0", () => {
+  const q = api.periodQtyOf([]);
+  assert.equal(q.days, 0);
+  assert.equal(q.avg, 0);
 });

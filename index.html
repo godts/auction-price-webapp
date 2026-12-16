@@ -1015,6 +1015,8 @@
       font-variant-numeric: tabular-nums;
       white-space: nowrap;
     }
+    /* 물량순에서는 큰 숫자 뒤에 작은 '상자'를 붙여, 폰 폭에서도 숫자가 칸을 넘지 않게 합니다. */
+    .bd-unit { margin-left: 3px; font-size: 13px; font-weight: 700; color: #4b594f; }
     .bd-row.top .bd-avg { color: var(--primary); }
     .bd-bar {
       height: 12px;
@@ -1102,6 +1104,8 @@
       vertical-align: 2px;
       white-space: nowrap;
     }
+    /* ① 정렬(2026-12-17) — 가격순·물량순 전환. 대조표에서는 머리글 정렬을 쓰므로 숨깁니다. */
+    .an-sort-row { align-items: center; margin-bottom: 10px; }
     /* ① 소량 포함 토글 — 기본 꺼짐. 켜면 칩이 초록으로 처지고 왼쪽 네모가 채워집니다. */
     .an-minor-row { align-items: center; margin-bottom: 10px; }
     .an-toggle { display: inline-flex; align-items: center; gap: 7px; }
@@ -1172,6 +1176,8 @@
     .trend-legend { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 4px; color: #3a4a3f; font-size: 14px; font-weight: 700; }
     .trend-legend .lg { display: inline-flex; align-items: center; gap: 6px; }
     .trend-legend .sw { display: inline-block; width: 18px; height: 4px; border-radius: 2px; }
+    /* 물량 막대 범례 — 막대와 같은 반투명 초록 */
+    .trend-legend .sw-vol { width: 12px; height: 11px; border-radius: 2px; background: rgba(31, 122, 76, 0.28); }
     .trend-chart { width: 100%; }
     .trend-chart svg { display: block; width: 100%; height: auto; }
     .chart-head {
@@ -1186,14 +1192,26 @@
     }
     .chart-head span:last-child { color: var(--primary); font-variant-numeric: tabular-nums; }
     .chart-head.sub span:last-child { color: #4b594f; font-weight: 700; }
+    /* 그림 아래 짧은 안내 — 물량 단위·증감 기준을 한 줄로 적습니다. */
+    .chart-note { margin: 4px 0 0; font-size: 12.5px; }
     .trend-summary { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+    /* 카드가홀수개면 마지막 하나가 오른쪽에 빈자리를 남기므로, 한 줄을 다 쓰게 합니다. */
+    .trend-summary > .ts-item:last-child:nth-child(odd) { grid-column: 1 / -1; }
     .ts-item { padding: 10px 11px; border: 1px solid var(--border); border-radius: 10px; background: #fafbf9; }
     .ts-lab { color: #4b594f; font-size: 13px; font-weight: 700; line-height: 1.3; }
     .ts-val { margin-top: 3px; font-size: 18px; font-weight: 800; line-height: 1.25; font-variant-numeric: tabular-nums; word-break: keep-all; }
     .ts-val.up { color: #c2410c; }
     .ts-val.down { color: #1d4ed8; }
     .ts-val.flat { color: #4b594f; }
+    .ts-sub { margin-top: 2px; color: var(--muted); font-size: 12px; font-weight: 600; line-height: 1.35; }
+    /* 날짜별 표의 물량·증감 칸 — 물량 아래에 전일 대비 증감을 작게 붙입니다. */
+    .q-delta { display: block; margin-top: 1px; font-size: 11.5px; font-weight: 700; line-height: 1.2; }
+    .q-delta.up { color: #c2410c; }
+    .q-delta.down { color: #1d4ed8; }
+    .q-delta.flat { color: #6b7a70; }
     .trend-table { margin-top: 12px; }
+    /* 날짜별 표는 폰에서 여섯 칸이 빠듯해, 넘치면 표 안에서만 옆으로 밀어 봅니다. */
+    .trend-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
     .trend-table summary { cursor: pointer; padding: 10px 2px; color: var(--primary); font-size: 15px; font-weight: 800; }
     .toast {
       position: fixed;
@@ -1374,6 +1392,10 @@
       .bd-avg { font-size: 20px; }
       .trend-summary { grid-template-columns: 1fr; }
       .ts-val { font-size: 19px; }
+      /* 날짜별 표 — 칸 여백과 글자를 줄여 360px에서도 여섯 칸이 한눈에 들어오게 합니다. */
+      .trend-table .mini-table { font-size: 13px; }
+      .trend-table .mini-table th, .trend-table .mini-table td { padding: 7px 3px; }
+      .q-delta { font-size: 11px; }
       /* 표는 패널 안쪽 여백까지 넓게 씁니다. 왼쪽 선택 칸(16px) 자리를 이 여백에서
          내어, 품목·규격·물량·경락가 네 열 너비는 그대로 두고도 네 열이 한 화면에
          다 들어오게 합니다(360px 폰: 346px = 선택 16 + 네 열 330). */
@@ -1565,7 +1587,7 @@
 
         <section class="an-card" aria-labelledby="anBdTitle">
           <h2 class="an-title" id="anBdTitle">① 시장·법인별 단가 비교</h2>
-          <p class="an-desc">어느 도매시장·법인이 비싸게 팔았는지 평균 단가가 높은 순서로 보여 줍니다. 평균은 물량으로 가중한 값이며, 거래가 5건 미만이거나 전체 물량의 1% 미만인 ‘소량’은 기본으로 빼고 주력만 보여 줍니다(‘소량 포함’을 켜면 함께 봅니다). 기간을 1주일·1개월·3개월로 묶어 볼 수 있고, 줄을 누르면 그 시장·법인으로 ③ 그래프를 같은 기간으로 바로 그립니다.</p>
+          <p class="an-desc">어느 도매시장·법인이 비싸게 팔았는지 평균 단가가 높은 순서로 보여 줍니다. 평균은 물량으로 가중한 값이며, 거래가 5건 미만이거나 전체 물량의 1% 미만인 ‘소량’은 기본으로 빼고 주력만 보여 줍니다(‘소량 포함’을 켜면 함께 봅니다). 기간을 1주일·1개월·3개월로 묶어 볼 수 있고, ‘가격순’을 ‘물량순’으로 바꾸면 많이 들어온 곳부터 보여 줍니다. 줄을 누르면 그 시장·법인으로 ③ 그래프를 같은 기간으로 바로 그립니다.</p>
           <!-- ① 집계 기간(2026-12-15) — 조회일 하루가 아니라 1주일·1개월·3개월·직접 설정 기간으로
                묶어 도매시장별·법인별·대조표를 계산합니다. 조회일은 이미 받아 둔 자료라 바로 그리고,
                기간을 고르면 ③ 날짜별 추이와 같은 원천·캐시로 그 기간의 날짜별 자료를 모읍니다. -->
@@ -1589,6 +1611,13 @@
             <button type="button" class="an-chip active" data-bd="market" aria-pressed="true">도매시장별</button>
             <button type="button" class="an-chip" data-bd="corp" aria-pressed="false">법인별</button>
             <button type="button" class="an-chip" data-bd="compare" aria-pressed="false">시장·법인 대조표</button>
+          </div>
+          <!-- ① 정렬(2026-12-17) — 같은 목록을 평균가 순서뿐 아니라 물량이 많은 순서로도 봅니다.
+               대조표는 머리글 클릭 정렬을 그대로 쓰므로 이 줄을 숨깁니다. -->
+          <div class="an-switch an-sort-row" id="bdSortRow" role="group" aria-label="① 정렬 기준">
+            <span class="an-period-lab">정렬</span>
+            <button type="button" class="an-chip active" data-bd-sort="price" aria-pressed="true">가격순</button>
+            <button type="button" class="an-chip" data-bd-sort="volume" aria-pressed="false">물량순</button>
           </div>
           <!-- 소량 포함 토글(2026-12-16) — 기본 꺼짐(소량 빼고 주력만). 켜면 소량까지 합쳐 비교합니다. -->
           <div class="an-switch an-minor-row" role="group" aria-label="소량 거래 포함 여부">
@@ -1638,7 +1667,7 @@
 
         <section class="an-card" aria-labelledby="anTrendTitle">
           <h2 class="an-title" id="anTrendTitle">③ 날짜별 시세 추이</h2>
-          <p class="an-desc" id="trendDesc">날짜별 자료로 그래프를 그립니다. 오래된 날짜는 정산 자료에서 받아 오고, 평균은 물량으로 가중한 값입니다. 일요일 휴장일은 건너뛰며, 기간이 길면 일정 간격으로 골라 그립니다.</p>
+          <p class="an-desc" id="trendDesc">날짜별 자료로 그래프를 그립니다. 오래된 날짜는 정산 자료에서 받아 오고, 평균은 물량으로 가중한 값입니다. 가격 선 아래 막대는 그날의 물량(상자)이고, 표에는 전일 대비 물량 증감까지 적었습니다. 일요일 휴장일은 건너뛰며, 기간이 길면 일정 간격으로 골라 그립니다.</p>
           <div class="an-switch" role="group" aria-label="기간 고르기">
             <button type="button" class="an-chip active" data-range="7" aria-pressed="true">1주일</button>
             <button type="button" class="an-chip" data-range="30" aria-pressed="false">1개월</button>
@@ -3443,6 +3472,44 @@
       if (share > 0 && share < 0.05) return "전체의 0.1% 미만";
       return `전체의 ${share.toFixed(1)}%`;
     }
+
+    // ── 물량 분석 보조 함수 (2026-12-17) ───────────────────────────
+    // ③ 날짜별 물량 증감 — points(날짜·연도 오름차순)에 qtyPrev·qtyPct를 붙입니다.
+    //   qtyPct는 바로 앞 점(기간을 띄엄띄엄 조회했으면 지난 조회일, 5개년이면 작년) 대비 %이고,
+    //   앞 점이 없거나 앞 점 물량이 0 이하이면 null(표시하지 않음)입니다.
+    function markQtyDeltas(points) {
+      const list = points || [];
+      list.forEach((p, i) => {
+        const prev = i > 0 ? list[i - 1] : null;
+        const q = Number(p.qty) || 0;
+        p.qtyPrev = prev ? Number(prev.qty) || 0 : null;
+        p.qtyPct = prev && p.qtyPrev > 0 ? ((q - p.qtyPrev) / p.qtyPrev) * 100 : null;
+      });
+      return list;
+    }
+
+    // 기간 물량 요약 — 물량이 있는 거래일만 세어 일평균을 냅니다(빈 날을 평균에 넣지 않음).
+    function periodQtyOf(points) {
+      const list = (points || []).filter((p) => Number(p.qty) > 0);
+      const sum = list.reduce((s, p) => s + Number(p.qty), 0);
+      return { days: list.length, sum, avg: list.length ? sum / list.length : 0 };
+    }
+
+    // ① 정렬 — 가격순(평균가 내림차순) / 물량순(물량 내림차순).
+    // 같은 값이면 다른 지표 → 건수 → 이름 순서로 고정해, 같은 자료는 언제나 같은 순서로 나오게 합니다.
+    function sortPriceGroups(groups) {
+      return (groups || []).slice().sort((a, b) =>
+        (Number(b.avg) || 0) - (Number(a.avg) || 0)
+        || (Number(b.count) || 0) - (Number(a.count) || 0)
+        || String(a.name || "").localeCompare(String(b.name || ""), "ko"));
+    }
+    function sortVolumeGroups(groups) {
+      return (groups || []).slice().sort((a, b) =>
+        (Number(b.qty) || 0) - (Number(a.qty) || 0)
+        || (Number(b.avg) || 0) - (Number(a.avg) || 0)
+        || (Number(b.count) || 0) - (Number(a.count) || 0)
+        || String(a.name || "").localeCompare(String(b.name || ""), "ko"));
+    }
     // [PRICE-ANALYSIS-PURE:END]
 
     // 요약 카드 숫자 — 예전과 같이 이상치를 뺀 정상 거래로 계산합니다.
@@ -3860,6 +3927,9 @@
     let bdExpanded = false;
     // ① 소량 포함 토글(2026-12-16) — 기본은 꺼짐(소량 빼고 주력만). 켜면 소량까지 함께 비교합니다.
     let bdIncludeMinor = false;
+    // ① 정렬(2026-12-17) — price = 평균가 내림차순(기본), volume = 물량 내림차순.
+    //   대조표는 머리글 클릭 정렬을 그대로 쓰므로 이 값은 도매시장별·법인별 보기에만 걸립니다.
+    let bdSort = "price";
     const BD_FIRST_SHOW = 8; // ①에서 처음에 보여 줄 줄 수
     // 시장·법인 대조표(2026-12-15) — 정렬 기준·펼침·도매시장 필터
     let cmpExpanded = false;
@@ -4031,6 +4101,18 @@
         b.setAttribute("aria-pressed", String(on));
       });
       paintBdMinorToggle();
+      paintBdSortRow();
+    }
+
+    // ① 정렬 줄(2026-12-17) — 지금 기준에 표시를 옮기고, 대조표에서는 줄을 숨깁니다.
+    function paintBdSortRow() {
+      const row = document.getElementById("bdSortRow");
+      if (row) row.classList.toggle("hide", bdMode === "compare");
+      Array.prototype.forEach.call(document.querySelectorAll("#analysisView .an-chip[data-bd-sort]"), (b) => {
+        const on = (b.dataset.bdSort === "volume" ? "volume" : "price") === bdSort;
+        b.classList.toggle("active", on);
+        b.setAttribute("aria-pressed", String(on));
+      });
     }
 
     // ① 소량 포함 토글 — 켜짐/꺼짐 상태와 옆의 짧은 안내를 맞춥니다.
@@ -4063,6 +4145,7 @@
       const cmpBox = document.getElementById("bdCompare");
       if (!listEl || !keyEl) return;
       paintBdMinorToggle();
+      paintBdSortRow();
       // 대조표를 고르면 목록 대신 표를 그립니다(두 보기는 한 자리를 나눠 씁니다).
       if (cmpBox) cmpBox.classList.toggle("hide", bdMode !== "compare");
       if (bdMode === "compare") {
@@ -4096,7 +4179,7 @@
             qty: g.rows.reduce((s, r) => s + Number(r.qty || 0), 0),
           };
         })
-      ).sort((a, b) => (b.avg || 0) - (a.avg || 0) || b.count - a.count || a.name.localeCompare(b.name, "ko"));
+      );
 
       if (!groups.length) {
         keyEl.textContent = "";
@@ -4112,8 +4195,12 @@
         return;
       }
       const unit = isMarket ? "도매시장" : "법인";
+      // 정렬(2026-12-17) — 기본은 평균가 높은 순, '물량순'을 고르면 물량 많은 순.
+      //   소량 포함 토글은 정렬 전에 묶음을 걸러 내므로 두 기능이 함께 자연스럽게 동작합니다.
+      const byVolume = bdSort === "volume";
+      const sortedGroups = byVolume ? sortVolumeGroups(groups) : sortPriceGroups(groups);
       // 소량 포함 토글(2026-12-16): 기본(꺼짐)은 주력만, 모두 소량이면 빈 화면 대신 전체를 보여 줍니다.
-      const mv = minorViewOf(groups, bdIncludeMinor);
+      const mv = minorViewOf(sortedGroups, bdIncludeMinor);
       const listGroups = mv.visible;
       const totalMinor = mv.minor.length;
       const topGroup = listGroups[0];
@@ -4123,25 +4210,36 @@
           ? (totalMinor ? ` 소량 <b>${fmt(totalMinor)}곳</b>까지 포함해 비교합니다.` : "")
           : (totalMinor ? ` 소량 <b>${fmt(mv.excluded)}곳</b>은 빼고 비교합니다(‘소량 포함’을 켜면 함께 봅니다).` : "");
       const topMinor = topGroup.minor && bdIncludeMinor ? ` (소량 ${fmt(topGroup.count)}건)` : "";
-      keyEl.innerHTML = `${bdScopePhrase()}${unit} <b>${fmt(listGroups.length)}곳</b>에서 거래됐습니다.${minorNote} 평균 단가가 가장 높은 곳은 <b>${esc(topGroup.name)}</b> — <b>${fmt(topGroup.avg)}원</b>${topMinor}입니다.`;
-      const topAvg = topGroup.avg || 1;
+      keyEl.innerHTML = byVolume
+        ? `${bdScopePhrase()}${unit} <b>${fmt(listGroups.length)}곳</b>에서 거래됐습니다.${minorNote} 물량이 가장 많은 곳은 <b>${esc(topGroup.name)}</b> — <b>${fmt(topGroup.qty)}상자</b>${topMinor}입니다(물량 가중 평균 ${fmt(topGroup.avg)}원).`
+        : `${bdScopePhrase()}${unit} <b>${fmt(listGroups.length)}곳</b>에서 거래됐습니다.${minorNote} 평균 단가가 가장 높은 곳은 <b>${esc(topGroup.name)}</b> — <b>${fmt(topGroup.avg)}원</b>${topMinor}입니다.`;
+      // 막대 길이는 지금 정렬 기준의 크기 — 가격순이면 평균가, 물량순이면 물량.
+      const topMetric = (byVolume ? Number(topGroup.qty) : Number(topGroup.avg)) || 1;
       const shown = bdExpanded ? listGroups : listGroups.slice(0, BD_FIRST_SHOW);
       listEl.innerHTML = shown
         .map((g, i) => {
-          const w = Math.max(3, Math.round((g.avg / topAvg) * 100));
+          const metric = (byVolume ? Number(g.qty) : Number(g.avg)) || 0;
+          const w = Math.max(3, Math.round((metric / topMetric) * 100));
           // 줄을 누르면 그 시장·법인으로 ③ 그래프를 바로 그립니다(2026-12-15).
           const on = isMarket
             ? !!g.code && g.code === trendMarket
             : !!normCorp(trendCorp) && normCorp(trendCorp) === normCorp(g.name);
           const attr = isMarket ? ` data-market="${esc(g.code)}"` : ` data-corp="${esc(g.name)}"`;
           const share = g.share == null ? "" : ` · ${shareLabel(g.share)}`;
+          // 물량순에서는 줄 오른쪽에 평균가가 아니라 물량을 크게 보여 주고, 평균가는 아래 줄로 내립니다.
+          const headVal = byVolume
+            ? `${fmt(g.qty)}<span class="bd-unit">상자</span>`
+            : `${fmt(g.avg)}원`;
+          const meta = byVolume
+            ? `평균 ${fmt(g.avg)}원 · 최고 ${fmt(g.max)} · 최저 ${fmt(g.min)} · ${fmt(g.count)}건${share}`
+            : `최고 ${fmt(g.max)} · 최저 ${fmt(g.min)} · ${fmt(g.qty)}상자${share} · ${fmt(g.count)}건`;
           return `<div class="bd-row pick${i === 0 && !g.minor ? " top" : ""}${on ? " on" : ""}"${attr} role="button" tabindex="0">
           <div class="bd-head">
             <span class="bd-name"><span class="bd-rank">${i + 1}</span>${esc(g.name)}${minorBadgeHtml(g)}</span>
-            <span class="bd-avg">${fmt(g.avg)}원</span>
+            <span class="bd-avg">${headVal}</span>
           </div>
           <div class="bd-bar"><span style="width:${w}%"></span></div>
-          <div class="bd-meta">최고 ${fmt(g.max)} · 최저 ${fmt(g.min)} · ${fmt(g.qty)}상자${share} · ${fmt(g.count)}건</div>
+          <div class="bd-meta">${meta}</div>
           <div class="bd-go">${isMarket ? "이 도매시장으로" : "이 법인으로"} ③ 시세 추이 보기 ›</div>
         </div>`;
         })
@@ -5264,7 +5362,7 @@
         if (mn < o.min) o.min = mn;
         map.set(y, o);
       });
-      return Array.from(map.values())
+      const out = Array.from(map.values())
         .map((o) => ({
           year: o.year,
           avg: Math.round(o.amt / o.qty),
@@ -5276,6 +5374,8 @@
           groups: o.groups,
         }))
         .sort((a, b) => a.year.localeCompare(b.year));
+      // 연도별 물량 증감은 작년 같은 시기 대비(2026-12-17).
+      return markQtyDeltas(out);
     }
 
     // 받아 둔 날짜별 행 → 날짜별 {평균·최고·최저}
@@ -5317,13 +5417,29 @@
           src: trend.srcOf.get(ymd) || "auction",
         });
       });
-      return out.sort((a, b) => a.ymd.localeCompare(b.ymd));
+      out.sort((a, b) => a.ymd.localeCompare(b.ymd));
+      // 물량 증감률은 직전 거래일(기간을 띄엄띄엄 조회했으면 지난 조회일) 대비 —
+      // 그래프 툴팁·날짜별 표·요약 카드가 이 한 값을 함께 씁니다(2026-12-17).
+      return markQtyDeltas(out);
     }
 
     function pctOfBase(d, base) {
       if (!base) return "";
       const p = (d / base) * 100;
       return ` (${p > 0 ? "+" : ""}${p.toFixed(1)}%)`;
+    }
+
+    // 증감 표기 — 가격 카드와 같은 모양(▲ 1,200원 (+2.3%))으로 물량에도 씁니다.
+    function deltaText(pct) {
+      if (pct == null || !isFinite(pct)) return "";
+      return `${pct > 0 ? "▲" : pct < 0 ? "▼" : "―"} ${Math.abs(pct).toFixed(1)}%`;
+    }
+    function deltaClass(pct) {
+      return pct == null ? "flat" : pct > 0 ? "up" : pct < 0 ? "down" : "flat";
+    }
+    // 물량 증감을 무엇과 견주는지 — 기간을 띄엄띄엄 조회하면 '바로 전 거래일'이 아니라 '지난 조회일'입니다.
+    function qtyDeltaWord() {
+      return trend && trend.step > 1 ? "지난 조회일 대비" : "전일 대비";
     }
 
     function paintTrend() {
@@ -5391,12 +5507,21 @@
       return `${bits.join(" · ")} 조건에 맞는 경락 내역이 이 기간에 없습니다. 조건을 바꿔 보세요.`;
     }
 
-    // 표 아래 안내 — 정산 자료로 채운 날이 섞여 있을 때만 붙입니다.
+    // 표 아래 안내 — 정산 자료로 채운 날이 섞여 있을 때와 물량 단위를 적습니다.
     function trendTableNote(points) {
       const hist = points.filter((p) => p.src === "history").length;
-      if (!hist) return "";
-      const mixed = hist < points.length;
-      return `<p class="an-desc" style="margin:8px 0 0">${mixed ? "최근 30일은 실시간 자료, 그보다 오래된 날은 " : ""}정산 자료로 채웠습니다. 정산 자료의 ‘건수’는 경락 건수가 아니라 시장·법인·산지 묶음 수입니다.</p>`;
+      const bits = [];
+      if (hist) {
+        const mixed = hist < points.length;
+        bits.push(`${mixed ? "최근 30일은 실시간 자료, 그보다 오래된 날은 " : ""}정산 자료로 채웠습니다. 정산 자료의 ‘건수’는 경락 건수가 아니라 시장·법인·산지 묶음 수입니다.`);
+      }
+      bits.push(`물량은 상자 수, 증감은 ${qtyDeltaWord()} 변화입니다.`);
+      return `<p class="an-desc" style="margin:8px 0 0">${bits.join(" ")}</p>`;
+    }
+
+    // 그림 위 제목 줄 — 왼쪽은 무엇을 그렸는지, 오른쪽은 마지막 값.
+    function chartHeadEl(cls, left, right) {
+      return '<div class="chart-head' + (cls ? " " + cls : "") + '"><span>' + left + "</span><span>" + right + "</span></div>";
     }
 
     // SVG 꺾은선 — 바깥 라이브러리 없이 직접 그립니다(가볍고 선명하게).
@@ -5455,6 +5580,18 @@
           });
         }
       });
+      // 점 위에 마우스를 올리면 그 날짜 값이 뜨도록, 날짜 칸마다 투명한 넓은 상자를 두고 <title>을 달아 둡니다.
+      // (폰에는 마우스 올림이 없어 같은 값은 아래 ‘날짜별 숫자 보기’ 표에 그대로 적혀 있습니다.)
+      if (o.tip) {
+        const gap = points.length > 1 ? gw / (points.length - 1) : gw;
+        points.forEach((p, i) => {
+          const cx = xOf(i);
+          const x0 = Math.max(padL, cx - gap / 2);
+          const x1 = Math.min(W - padR, cx + gap / 2);
+          el.push('<g><title>' + esc(o.tip(p, i)) + '</title><rect x="' + x0.toFixed(1) + '" y="' + padT
+            + '" width="' + Math.max(4, x1 - x0).toFixed(1) + '" height="' + gh + '" fill="#000" fill-opacity="0.001" /></g>');
+        });
+      }
       if (o.showX) {
         const step = Math.max(1, Math.ceil(points.length / 5));
         const idxs = [];
@@ -5479,8 +5616,10 @@
       const span = spanDays || 0;
       const label = (ymd) => (span > 200 ? isoOfYmd(ymd) : mmddOf(ymd));
       const title = points.map((p) => label(p.ymd) + " " + fmt(p.avg) + "원").join(", ");
-      const head = (cls, left, right) =>
-        '<div class="chart-head' + (cls ? " " + cls : "") + '"><span>' + left + "</span><span>" + right + "</span></div>";
+      const qtyTitle = points.map((p) => label(p.ymd) + " " + fmt(p.qty) + "상자").join(", ");
+      const head = chartHeadEl;
+      // 툴팁 한 줄 — 그 날짜의 평균가·물량과 전일 대비 물량 증감을 함께 적습니다.
+      const volDelta = (p) => (p.qtyPct == null ? "" : ` · ${qtyDeltaWord()} ${deltaText(p.qtyPct)}`);
       return (
         head("", "날짜별 평균가", fmt(last.avg) + "원") +
         trendLineChart(points, [{ key: "avg", color: TREND_COLORS.avg, width: 2.8, dots: true }], {
@@ -5489,6 +5628,7 @@
           padT: 14,
           showX: false,
           label: "날짜별 평균 경락가. " + title,
+          tip: (p) => `${label(p.ymd)} · 평균 ${fmt(p.avg)}원 · 물량 ${fmt(p.qty)}상자${volDelta(p)}`,
         }) +
         head("sub", "최고가 · 최저가", "최고 " + fmt(last.max) + " · 최저 " + fmt(last.min) + "원") +
         trendLineChart(
@@ -5497,9 +5637,81 @@
             { key: "max", color: TREND_COLORS.max, width: 1.7, dash: "5 4" },
             { key: "min", color: TREND_COLORS.min, width: 1.7, dash: "5 4" },
           ],
-          { W: width, H: 104, padT: 8, showX: true, xLabel: (ymd) => axisLabelOf(ymd, span), label: "날짜별 최고·최저 경락가" }
-        )
+          {
+            W: width, H: 104, padT: 8, showX: false,
+            label: "날짜별 최고·최저 경락가",
+            tip: (p) => `${label(p.ymd)} · 최고 ${fmt(p.max)}원 · 최저 ${fmt(p.min)}원 · 평균 ${fmt(p.avg)}원`,
+          }
+        ) +
+        // 물량 막대(2026-12-17) — 가격 선과 같은 날짜 자리에, 0부터 시작하는 막대로 그립니다.
+        head("sub vol", "날짜별 물량(상자)", "최근 " + fmt(last.qty) + "상자") +
+        trendVolumeChart(points, width, {
+          H: 96,
+          showX: true,
+          xLabel: (ymd) => axisLabelOf(ymd, span),
+          label: "날짜별 물량(상자). " + qtyTitle,
+          tip: (p) => `${label(p.ymd)} · 물량 ${fmt(p.qty)}상자${volDelta(p)} · ${fmt(p.count)}건`,
+        }) +
+        '<p class="an-desc chart-note">막대는 그날 경락된 상자 수이고, 증감은 ' + qtyDeltaWord()
+          + '입니다. 규격이 섞여 있으면 각 규격의 상자를 그대로 더한 값입니다.</p>'
       );
+    }
+
+    // 날짜별 물량 막대 — 0에서 시작하는 막대를 가격 선과 같은 날짜 위치에 그립니다.
+    // 가격과 한 그림에 겹쳐 그리면 세로축이 둘이 되어 오해하기 쉬워, 선 아래 따로 두었습니다.
+    function trendVolumeChart(points, W, opts) {
+      const o = opts || {};
+      const padL = o.padL == null ? 48 : o.padL;
+      const padR = o.padR == null ? 10 : o.padR;
+      const padT = 8;
+      const padB = o.showX ? 24 : 6;
+      const H = o.H || 96;
+      const gw = W - padL - padR;
+      const gh = H - padT - padB;
+      const vals = points.map((p) => Number(p.qty) || 0);
+      const hi = Math.max.apply(null, vals.concat([1]));
+      const yOf = (v) => padT + gh - (v / hi) * gh;
+      const xOf = (i) => (points.length <= 1 ? padL + gw / 2 : padL + (gw * i) / (points.length - 1));
+      const gap = points.length > 1 ? gw / (points.length - 1) : gw;
+      const bw = Math.max(4, Math.min(30, gap * 0.62));
+      const el = [];
+      [0, hi / 2, hi].forEach((v) => {
+        const y = yOf(v).toFixed(1);
+        el.push('<line x1="' + padL + '" y1="' + y + '" x2="' + (W - padR) + '" y2="' + y + '" stroke="#e8eee9" stroke-width="1" />');
+        el.push('<text x="' + (padL - 6) + '" y="' + (yOf(v) + 3.5).toFixed(1) + '" text-anchor="end" font-size="10.5" fill="#7c8a80" font-variant-numeric="tabular-nums">' + fmt(Math.round(v)) + '</text>');
+      });
+      points.forEach((p, i) => {
+        const q = Number(p.qty) || 0;
+        const cx = xOf(i);
+        const top = yOf(q);
+        const h = Math.max(0, padT + gh - top);
+        // 첫·마지막 막대가 그림 밖으로 나가지 않게 안쪽으로 붙입니다.
+        const x = Math.min(Math.max(cx - bw / 2, padL), W - padR - bw);
+        const lastOn = i === points.length - 1;
+        const hx0 = Math.max(padL, cx - gap / 2);
+        const hx1 = Math.min(W - padR, cx + gap / 2);
+        el.push('<g><title>' + esc(o.tip ? o.tip(p, i) : "") + '</title>'
+          + '<rect x="' + x.toFixed(1) + '" y="' + top.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + h.toFixed(1)
+          + '" rx="2" fill="#1f7a4c" fill-opacity="' + (lastOn ? "0.55" : "0.26") + '" />'
+          + '<rect x="' + hx0.toFixed(1) + '" y="' + padT + '" width="' + Math.max(6, hx1 - hx0).toFixed(1) + '" height="' + gh
+          + '" fill="#000" fill-opacity="0.001" /></g>');
+      });
+      if (o.showX) {
+        const step = Math.max(1, Math.ceil(points.length / 5));
+        const idxs = [];
+        for (let i = 0; i < points.length; i += step) idxs.push(i);
+        if (idxs[idxs.length - 1] !== points.length - 1) {
+          if (points.length - 1 - idxs[idxs.length - 1] < Math.max(2, step * 0.6)) idxs.pop();
+          idxs.push(points.length - 1);
+        }
+        idxs.forEach((i) => {
+          const anchor = i === 0 ? "start" : i === points.length - 1 ? "end" : "middle";
+          el.push('<text x="' + xOf(i).toFixed(1) + '" y="' + (H - 8) + '" text-anchor="' + anchor
+            + '" font-size="11" fill="#5d6b60">' + (o.xLabel ? o.xLabel(points[i].ymd) : mmddOf(points[i].ymd)) + '</text>');
+        });
+      }
+      return '<svg viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="xMidYMid meet" role="img" aria-label="'
+        + esc(o.label || "날짜별 물량") + '">' + el.join("") + "</svg>";
     }
 
     function trendSummaryHtml(points, spanDays) {
@@ -5525,18 +5737,29 @@
       const loP = points.reduce((a, b) => (b.avg < a.avg ? b : a), points[0]);
       cells.push(`<div class="ts-item"><div class="ts-lab">기간 중 가장 비쌌던 날</div><div class="ts-val">${lab(hiP.ymd)} · ${fmt(hiP.avg)}원</div></div>`);
       cells.push(`<div class="ts-item"><div class="ts-lab">기간 중 가장 쌌던 날</div><div class="ts-val">${lab(loP.ymd)} · ${fmt(loP.avg)}원</div></div>`);
+      // 물량 요약(2026-12-17) — 기간 일평균과 최근 거래일 물량을 나란히 견줍니다.
+      const qty = periodQtyOf(points);
+      if (qty.days) {
+        const avgQ = Math.round(qty.avg);
+        cells.push(`<div class="ts-item"><div class="ts-lab">기간 일평균 물량 (${fmt(qty.days)}거래일)</div><div class="ts-val">${fmt(avgQ)}상자</div></div>`);
+        const pq = qty.avg > 0 ? (((Number(last.qty) || 0) - qty.avg) / qty.avg) * 100 : null;
+        cells.push(`<div class="ts-item"><div class="ts-lab">최근 거래일 물량 (${lab(last.ymd)})</div><div class="ts-val ${deltaClass(pq)}">${fmt(last.qty)}상자 ${deltaText(pq)}</div><div class="ts-sub">기간 일평균 ${fmt(avgQ)}상자 대비</div></div>`);
+      }
       return cells.join("");
     }
 
     function trendTableHtml(points, spanDays) {
       const lab = (ymd) => (spanDays > 120 ? isoOfYmd(ymd) : mmddOf(ymd));
-      const head = '<thead><tr><th>날짜</th><th class="num">평균</th><th class="num">최고</th><th class="num">최저</th><th class="num">건수</th></tr></thead>';
+      const head = '<thead><tr><th>날짜</th><th class="num">평균</th><th class="num">최고</th><th class="num">최저</th><th class="num">물량·증감</th><th class="num">건수</th></tr></thead>';
       const body = points
         .slice()
         .reverse()
-        .map((p) => `<tr><td>${lab(p.ymd)}</td><td class="num">${fmt(p.avg)}</td><td class="num">${fmt(p.max)}</td><td class="num">${fmt(p.min)}</td><td class="num">${fmt(p.count)}</td></tr>`)
+        .map((p) => {
+          const qd = p.qtyPct == null ? "" : `<span class="q-delta ${deltaClass(p.qtyPct)}">${deltaText(p.qtyPct)}</span>`;
+          return `<tr><td>${lab(p.ymd)}</td><td class="num">${fmt(p.avg)}</td><td class="num">${fmt(p.max)}</td><td class="num">${fmt(p.min)}</td><td class="num">${fmt(p.qty)}${qd}</td><td class="num">${fmt(p.count)}</td></tr>`;
+        })
         .join("");
-      return `<table class="mini-table">${head}<tbody>${body}</tbody></table>`;
+      return `<div class="trend-table-wrap"><table class="mini-table">${head}<tbody>${body}</tbody></table></div>`;
     }
 
     // ── ③-b 최근 5개년 — 연도별 줄·최고~최저 띠 ───────────────────────
@@ -5544,8 +5767,8 @@
       const el = document.getElementById("trendLegend");
       if (!el) return;
       el.innerHTML = yearlyMode
-        ? '<span class="lg"><span class="sw" style="background:#1f7a4c"></span>연도별 평균가</span><span class="lg"><span class="sw" style="background:#c9d9ed;height:10px;border-radius:2px"></span>그해 최고~최저 폭</span>'
-        : '<span class="lg"><span class="sw" style="background:#1f7a4c"></span>평균가</span><span class="lg"><span class="sw" style="background:#d97706"></span>최고가</span><span class="lg"><span class="sw" style="background:#2f6fa8"></span>최저가</span>';
+        ? '<span class="lg"><span class="sw" style="background:#1f7a4c"></span>연도별 평균가</span><span class="lg"><span class="sw" style="background:#c9d9ed;height:10px;border-radius:2px"></span>그해 최고~최저 폭</span><span class="lg"><span class="sw sw-vol"></span>물량(상자)</span>'
+        : '<span class="lg"><span class="sw" style="background:#1f7a4c"></span>평균가</span><span class="lg"><span class="sw" style="background:#d97706"></span>최고가</span><span class="lg"><span class="sw" style="background:#2f6fa8"></span>최저가</span><span class="lg"><span class="sw sw-vol"></span>물량(상자)</span>';
     }
 
     function paintYearly() {
@@ -5634,7 +5857,21 @@
         el.push(`<text x="${lx}" y="${H - 8}" text-anchor="${anchor}" font-size="11.5" font-weight="700" fill="#3a4a3f">${p.year}</text>`);
       });
       const title = points.map((p) => `${p.year}년 ${fmt(p.avg)}원`).join(", ");
-      return '<svg viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="xMidYMid meet" role="img" aria-label="' + esc(`연도별 평균 경락가. ${title}`) + '">' + el.join("") + "</svg>";
+      const last = points[points.length - 1];
+      return '<svg viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="xMidYMid meet" role="img" aria-label="' + esc(`연도별 평균 경락가. ${title}`) + '">' + el.join("") + "</svg>"
+        // 연도별 물량 막대(2026-12-17) — 가격 그림과 같은 연도 자리에 그립니다.
+        + chartHeadEl("sub vol", "연도별 물량(상자)", `${last.year}년 ` + fmt(last.qty) + "상자")
+        + trendVolumeChart(points, W, {
+          padL: padL,
+          padR: padR,
+          H: 92,
+          showX: false,
+          label: "연도별 물량(상자). " + points.map((p) => `${p.year}년 ${fmt(p.qty)}상자`).join(", "),
+          tip: (p) => `${p.year}년 같은 시기 · 물량 ${fmt(p.qty)}상자`
+            + (p.qtyPct == null ? "" : ` · 작년 대비 ${deltaText(p.qtyPct)}`)
+            + ` · 거래일 ${fmt(p.days)}일`,
+        })
+        + '<p class="an-desc chart-note">막대는 그해 같은 시기(앞뒤 ' + YEARLY_SPAN + '일)에 경락된 상자 수이고, 증감은 작년 같은 시기 대비입니다.</p>';
     }
 
     function yearlySummaryHtml(points) {
@@ -5655,11 +5892,18 @@
       const hiP = points.reduce((a, b) => (b.avg > a.avg ? b : a), points[0]);
       const loP = points.reduce((a, b) => (b.avg < a.avg ? b : a), points[0]);
       cells.push(`<div class="ts-item"><div class="ts-lab">가장 비쌌던 해 / 쌌던 해</div><div class="ts-val">${hiP.year} ${fmt(hiP.avg)}원 / ${loP.year} ${fmt(loP.avg)}원</div></div>`);
+      // 연도별 물량(2026-12-17) — 그해 같은 시기 물량과 작년 같은 시기 대비.
+      cells.push(`<div class="ts-item"><div class="ts-lab">${last.year}년 같은 시기 물량</div><div class="ts-val">${fmt(last.qty)}상자</div><div class="ts-sub">거래일 ${fmt(last.days)}일 합계</div></div>`);
+      if (prev && Number(prev.qty) > 0) {
+        const dqv = (Number(last.qty) || 0) - Number(prev.qty);
+        const pqv = (dqv / Number(prev.qty)) * 100;
+        cells.push(`<div class="ts-item"><div class="ts-lab">작년(${prev.year}) 같은 시기 물량보다</div><div class="ts-val ${deltaClass(pqv)}">${fmt(prev.qty)} → ${fmt(last.qty)}상자 ${deltaText(pqv)}</div></div>`);
+      }
       return cells.join("");
     }
 
     function yearlyTableHtml(points) {
-      const head = '<thead><tr><th>연도</th><th class="num">평균</th><th class="num">최고</th><th class="num">최저</th><th class="num">거래일</th><th class="num">작년 대비</th></tr></thead>';
+      const head = '<thead><tr><th>연도</th><th class="num">평균</th><th class="num">최고</th><th class="num">최저</th><th class="num">물량·증감</th><th class="num">거래일</th><th class="num">작년 대비</th></tr></thead>';
       const body = points
         .slice()
         .reverse()
@@ -5670,14 +5914,15 @@
             const d = p.avg - prev.avg;
             diff = `<span class="${d > 0 ? "up" : d < 0 ? "down" : "flat"}">${d > 0 ? "▲" : d < 0 ? "▼" : "―"} ${fmt(Math.abs(d))}</span>`;
           }
-          return `<tr><td>${p.year}</td><td class="num">${fmt(p.avg)}</td><td class="num">${fmt(p.max)}</td><td class="num">${fmt(p.min)}</td><td class="num">${fmt(p.days)}</td><td class="num">${diff}</td></tr>`;
+          const qd = p.qtyPct == null ? "" : `<span class="q-delta ${deltaClass(p.qtyPct)}">${deltaText(p.qtyPct)}</span>`;
+          return `<tr><td>${p.year}</td><td class="num">${fmt(p.avg)}</td><td class="num">${fmt(p.max)}</td><td class="num">${fmt(p.min)}</td><td class="num">${fmt(p.qty)}${qd}</td><td class="num">${fmt(p.days)}</td><td class="num">${diff}</td></tr>`;
         })
         .join("");
       const last = points[points.length - 1];
       const curYear = todayYmd().slice(0, 4);
       const maxDays = points.reduce((a, p) => Math.max(a, p.days), 0);
       const partialYear = last && last.year === curYear && last.days < maxDays;
-      return `<table class="mini-table">${head}<tbody>${body}</tbody></table><p class="an-desc" style="margin:8px 0 0">평균은 그해 같은 시기 거래를 물량으로 가중해 낸 값이고, 최고·최저는 그 기간에 실제로 난 값입니다. 단위는 상자 값입니다.${partialYear ? " 올해 칸은 아직 앞날이 남아 있어 거래일이 적습니다." : ""}</p>`;
+      return `<div class="trend-table-wrap"><table class="mini-table">${head}<tbody>${body}</tbody></table></div><p class="an-desc" style="margin:8px 0 0">평균은 그해 같은 시기 거래를 물량으로 가중해 낸 값이고, 최고·최저는 그 기간에 실제로 난 값입니다. 단위는 상자 값이고, 물량 증감은 작년 같은 시기 대비입니다.${partialYear ? " 올해 칸은 아직 앞날이 남아 있어 거래일이 적습니다." : ""}</p>`;
     }
 
     // 탭·분석 버튼 연결
@@ -5721,6 +5966,18 @@
           bdExpanded = false;
           cmpExpanded = false;
           paintBreakdown();
+          return;
+        }
+        // ① 정렬 — 가격순·물량순을 바꾸면 그 자리에서 다시 그립니다(서버 호출 없음).
+        const bdSortBtn = e.target.closest(".an-chip[data-bd-sort]");
+        if (bdSortBtn) {
+          const next = bdSortBtn.dataset.bdSort === "volume" ? "volume" : "price";
+          if (next !== bdSort) {
+            bdSort = next;
+            bdExpanded = false;
+            paintBdSortRow();
+            paintBreakdown();
+          }
           return;
         }
         const bd = e.target.closest(".an-chip[data-bd]");
