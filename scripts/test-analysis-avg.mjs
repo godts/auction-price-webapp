@@ -13,7 +13,7 @@ const html = readFileSync(join(root, "index.html"), "utf8");
 const m = html.match(/\/\/ \[PRICE-ANALYSIS-PURE:START\]([\s\S]*?)\/\/ \[PRICE-ANALYSIS-PURE:END\]/);
 assert.ok(m, "index.html에서 [PRICE-ANALYSIS-PURE] 블록을 찾지 못했습니다");
 const api = new Function(
-  `${m[1]}; return { weightedAvgOf, markMinorGroups, minorViewOf, shareLabel, MINOR_MIN_COUNT, MINOR_MIN_SHARE, markQtyDeltas, periodQtyOf, sortPriceGroups, sortVolumeGroups };`
+  `${m[1]}; return { weightedAvgOf, markMinorGroups, minorViewOf, shareLabel, MINOR_MIN_COUNT, MINOR_MIN_SHARE, markQtyDeltas, periodQtyOf, sortPriceGroups, sortVolumeGroups, parseKgOf, historyBoxesOf };`
 )();
 
 let pass = 0;
@@ -204,4 +204,47 @@ test("③ 기간 일평균 물량 — 자료가 없으면 0", () => {
   const q = api.periodQtyOf([]);
   assert.equal(q.days, 0);
   assert.equal(q.avg, 0);
+});
+
+// ── 정산 자료 물량 단위(kg → 상자) (2026-12-17) ────────────────────────
+test("규격 무게 읽기 — 10kg 상자·500g 팩·무게 없는 규격", () => {
+  assert.equal(api.parseKgOf("10kg 상자"), 10);
+  assert.equal(api.parseKgOf("10kg 상자(특)"), 10);
+  assert.equal(api.parseKgOf("500g 팩"), 0.5);
+  assert.equal(api.parseKgOf("20개 상자"), null);
+  assert.equal(api.parseKgOf(""), null);
+});
+
+test("정산 물량 kg → 상자 — 10kg 상자 100kg은 10상자", () => {
+  const out = api.historyBoxesOf([
+    { std: "10kg 상자", qty: 100, cost: 69000, cmpname: "경인농산" },
+    { std: "10kg 상자", qty: 60, cost: 43000, cmpname: "경인농산" },
+  ]);
+  assert.equal(out[0].qty, 10);
+  assert.equal(out[1].qty, 6);
+  assert.equal(out[0].qtyRaw, 100);      // 원래 kg 값도 남겨 둔다
+  assert.equal(out[0].cost, 69000);      // 다른 값은 그대로
+  assert.equal(out[0].cmpname, "경인농산");
+});
+
+test("정산 물량 — 무게를 못 읽은 규격은 그날 가장 많이 쓰인 무게로 어림", () => {
+  const out = api.historyBoxesOf([
+    { std: "10kg 상자", qty: 100 },
+    { std: "10kg 상자", qty: 50 },
+    { std: "20개 상자", qty: 100 },   // 무게 없음 → 10kg로 보고 10상자
+  ]);
+  assert.equal(out[2].qty, 10);
+});
+
+test("정산 물량 — 무게를 하나도 못 읽으면 원래 값을 그대로 둔다", () => {
+  const out = api.historyBoxesOf([{ std: "20개 상자", qty: 100 }]);
+  assert.equal(out[0].qty, 100);
+  assert.equal(out[0].qtyRaw, undefined);
+});
+
+test("정산 물량 — 물량이 0이거나 없는 행은 건드리지 않는다", () => {
+  const out = api.historyBoxesOf([{ std: "10kg 상자", qty: 0 }, { std: "10kg 상자" }]);
+  assert.equal(out[0].qty, 0);
+  assert.ok(!("qty" in out[1]) || out[1].qty === undefined);
+  assert.deepEqual(api.historyBoxesOf([]), []);
 });

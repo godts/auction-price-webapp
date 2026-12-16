@@ -2985,16 +2985,6 @@
       return a.length % 2 ? a[mid] : (a[mid - 1] + a[mid]) / 2;
     }
 
-    // 규격에서 무게(kg)를 읽습니다. `4kg 상자`→4, `500g 팩`→0.5, `10.01kg 상자`→10.01.
-    // 무게가 적히지 않은 규격(`20개 상자`)은 null을 돌려주고 보조 기준(③)으로만 봅니다.
-    function parseKgOf(std) {
-      const m = String(std || "").match(/(\d+(?:\.\d+)?)\s*(kg|g)(?![a-zA-Z])/i);
-      if (!m) return null;
-      const n = parseFloat(m[1]);
-      const kg = m[2].toLowerCase() === "g" ? n / 1000 : n;
-      return kg > 0 && kg < 5000 ? kg : null;
-    }
-
     // 중앙값 절대편차 — 값 몇 개에 흔들리지 않는 퍼짐 정도
     function madOf(values, base) {
       const a = values.filter((v) => Number.isFinite(v));
@@ -3423,6 +3413,39 @@
     // [PRICE-ANALYSIS-PURE:START]
     const MINOR_MIN_COUNT = 5;   // 소량: 거래 5건 미만
     const MINOR_MIN_SHARE = 1;   // 또는 전체 물량의 1% 미만
+
+    // 규격에서 무게(kg)를 읽습니다. `4kg 상자`→4, `500g 팩`→0.5, `10.01kg 상자`→10.01.
+    // 무게가 적히지 않은 규격(`20개 상자`)은 null을 돌려주고 보조 기준(③)으로만 봅니다.
+    function parseKgOf(std) {
+      const m = String(std || "").match(/(\d+(?:\.\d+)?)\s*(kg|g)(?![a-zA-Z])/i);
+      if (!m) return null;
+      const n = parseFloat(m[1]);
+      const kg = m[2].toLowerCase() === "g" ? n / 1000 : n;
+      return kg > 0 && kg < 5000 ? kg : null;
+    }
+
+    // 정산(/api/history) 자료의 물량 TOTQTY는 **kg**으로 내려옵니다(예: `10kg 상자` 10상자가 100).
+    // 화면의 ①·③은 모두 상자 수로 계산하므로, 규격에서 읽은 무게로 나눠 상자 수로 바꿉니다.
+    // 무게가 적히지 않은 규격(`20개 상자`)은 그날 가장 많이 쓰인 무게로 어림하고,
+    // 무게를 하나도 읽지 못한 날은 그대로 둡니다(물량을 0으로 만들지 않음).
+    function historyBoxesOf(rows) {
+      const list = rows || [];
+      const freq = new Map();
+      list.forEach((r) => {
+        const kg = parseKgOf(r.std);
+        if (kg) freq.set(kg, (freq.get(kg) || 0) + 1);
+      });
+      let fallbackKg = null;
+      Array.from(freq.entries())
+        .sort((a, b) => b[1] - a[1] || a[0] - b[0])
+        .forEach((entry) => { if (fallbackKg == null) fallbackKg = entry[0]; });
+      return list.map((r) => {
+        const kg = parseKgOf(r.std) || fallbackKg;
+        const raw = Number(r.qty) || 0;
+        if (!kg || !(raw > 0)) return r;
+        return Object.assign({}, r, { qty: raw / kg, qtyRaw: raw });
+      });
+    }
 
     function weightedAvgOf(rows) {
       let amt = 0;
@@ -5247,7 +5270,8 @@
       if (!Array.isArray(json.rows)) throw new Error("shape");
       // partial = 32개 시장 중 일부만 돌고 끝난 응답(느린 시장이 남은 시간을 먹은 경우).
       // 그대로 쓰면 해마다 빠진 시장이 달라져 비교 수치가 흔들리므로 한 번 더 받습니다.
-      return { rows: json.rows, partial: !!json.partial };
+      // 물량은 kg으로 내려오므로 상자 수로 바꿔 넘깁니다(historyBoxesOf).
+      return { rows: historyBoxesOf(json.rows), partial: !!json.partial };
     }
 
     function loadYearly() {
