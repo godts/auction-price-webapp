@@ -248,3 +248,9 @@ test("정산 물량 — 물량이 0이거나 없는 행은 건드리지 않는�
   assert.ok(!("qty" in out[1]) || out[1].qty === undefined);
   assert.deepEqual(api.historyBoxesOf([]), []);
 });
+
+test("정산 물량 — 규격이 `10kgnull`처럼 글자가 붙어 와도 무게를 읽는다", () => {
+  const out = api.historyBoxesOf([{ std: "10kgnull", qty: 65938 }, { std: "8kgnull", qty: 72 }]);
+  assert.equal(Math.round(out[0].qty), 6594);
+  assert.equal(out[1].qty, 9);
+});

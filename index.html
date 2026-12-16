@@ -3428,11 +3428,13 @@
     // 화면의 ①·③은 모두 상자 수로 계산하므로, 규격에서 읽은 무게로 나눠 상자 수로 바꿉니다.
     // 무게가 적히지 않은 규격(`20개 상자`)은 그날 가장 많이 쓰인 무게로 어림하고,
     // 무게를 하나도 읽지 못한 날은 그대로 둡니다(물량을 0으로 만들지 않음).
+    // 일부 정산 자료는 규격이 `10kgnull`처럼 글자가 붙어 오므로, 무게를 읽기 전에 null·undefined를 떼어 냅니다.
     function historyBoxesOf(rows) {
       const list = rows || [];
+      const stdOf = (r) => String((r && r.std) || "").replace(/null|undefined/gi, " ").trim();
       const freq = new Map();
       list.forEach((r) => {
-        const kg = parseKgOf(r.std);
+        const kg = parseKgOf(stdOf(r));
         if (kg) freq.set(kg, (freq.get(kg) || 0) + 1);
       });
       let fallbackKg = null;
@@ -3440,7 +3442,7 @@
         .sort((a, b) => b[1] - a[1] || a[0] - b[0])
         .forEach((entry) => { if (fallbackKg == null) fallbackKg = entry[0]; });
       return list.map((r) => {
-        const kg = parseKgOf(r.std) || fallbackKg;
+        const kg = parseKgOf(stdOf(r)) || fallbackKg;
         const raw = Number(r.qty) || 0;
         if (!kg || !(raw > 0)) return r;
         return Object.assign({}, r, { qty: raw / kg, qtyRaw: raw });
