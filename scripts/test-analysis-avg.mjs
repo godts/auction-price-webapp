@@ -72,6 +72,12 @@ test("소량 판정 — 전체 물량의 1% 미만은 소량", () => {
   assert.equal(api.shareLabel(g[0].share), "전체의 0.9%");
 });
 
+test("물량 비중이 아주 작으면 0.0% 대신 '0.1% 미만'으로 표기", () => {
+  assert.equal(api.shareLabel(0.018), "전체의 0.1% 미만");
+  assert.equal(api.shareLabel(0.05), "전체의 0.1%");
+  assert.equal(api.shareLabel(0), "전체의 0.0%");
+});
+
 test("물량 비중 합은 약 100% — 물량이 0인 묶음은 share 0, 물량이 전혀 없으면 null", () => {
   const g = api.markMinorGroups([
     { name: "A", count: 10, qty: 34.2 },

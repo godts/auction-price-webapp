@@ -3437,9 +3437,11 @@
       return { all, main, minor, visible, allMinor, excluded: includeMinor || allMinor ? 0 : minor.length };
     }
 
-    // 물량 비중 표기 — "전체의 40.1%" (물량 값이 없으면 빈 문자열)
+    // 물량 비중 표기 — "전체의 40.1%" (물량 값이 없으면 빈 문자열, 0보다 크고 0.05% 미만이면 "전체의 0.1% 미만")
     function shareLabel(share) {
-      return share == null ? "" : `전체의 ${share.toFixed(1)}%`;
+      if (share == null) return "";
+      if (share > 0 && share < 0.05) return "전체의 0.1% 미만";
+      return `전체의 ${share.toFixed(1)}%`;
     }
     // [PRICE-ANALYSIS-PURE:END]
 
