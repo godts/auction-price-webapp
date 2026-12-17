@@ -571,9 +571,12 @@
       margin-top: 5px;
       line-height: 1.4;
     }
-    /* 요약 카드 바로 아래 — 평균·최고·최저가 등급 구분 없는 전체 낙찰 거래 기준임을 알리는 한 줄 안내 */
+    /* 요약 카드 바로 위 — 평균·최고·최저가 등급 구분 없는 전체 낙찰 거래 기준임을 알리는 한 줄 안내.
+       카드 아래에 두면 폰에서 4번째 카드까지 내려가야 보여서, 가격이 나오는 자리(카드 바로 위)로 옮겼습니다.
+       위 여백은 앞에 오는 규격 선택 바(.spec-bar)·검색 영역(.filters)의 아래 여백이 맡고,
+       규격 선택 바가 숨겨져 있어도 같은 10~12px 간격이 이어지도록 위 여백은 0으로 둡니다. */
     .grade-note {
-      margin: -4px 0 12px;
+      margin: 0 0 10px;
       padding: 8px 11px;
       border: 1px solid var(--border);
       border-radius: 10px;
@@ -1529,6 +1532,11 @@
       <div class="chips" id="specChips"></div>
     </section>
 
+    <!-- 요약 카드(평균·최고·최저)는 등급(특·상·보통·하) 구분 없이 실제 낙찰된 전체 거래 기준입니다.
+         가락시장 등 등급별 시세표와 숫자가 다를 수 있어, 숫자가 나오는 자리(요약 카드 바로 위)에서 밝힙니다.
+         폰에서 4번째 카드 아래까지 내려가지 않아도 평균 경락가와 함께 보이도록 카드 위에 둡니다. -->
+    <p class="grade-note" id="gradeNote">평균·최고·최저는 등급(특·상·보통·하) 구분 없이 실제 낙찰된 전체 거래(aT 실시간 원천) 기준이라, 가락시장 등 등급별 시세표와 다를 수 있습니다.</p>
+
     <section class="stats">
       <div class="stat-card">
         <div class="stat-label">평균 경락가</div>
@@ -1551,10 +1559,6 @@
         <div class="stat-note" id="qtyNote">-</div>
       </div>
     </section>
-
-    <!-- 요약 카드(평균·최고·최저)는 등급(특·상·보통·하) 구분 없이 실제 낙찰된 전체 거래 기준입니다.
-         가락시장 등 등급별 시세표와 숫자가 다를 수 있어 카드 바로 아래에 밝힙니다. -->
-    <p class="grade-note" id="gradeNote">평균·최고·최저는 등급(특·상·보통·하) 구분 없이 실제 낙찰된 전체 거래(aT 실시간 원천) 기준이라, 가락시장 등 등급별 시세표와 다를 수 있습니다.</p>
 
     <p class="outlier-note" id="outlierNote" role="status" aria-live="polite"></p>
 
