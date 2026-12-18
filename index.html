@@ -586,6 +586,150 @@
       line-height: 1.5;
       word-break: keep-all;
     }
+    /* ── 가락시장 등급별 시세 카드 (2026-12-18) ─────────────────────
+       서울시농수산식품공사(가락시장) 공공데이터 오픈API로 받은 등급(특·상·보통·하)별 평균가·
+       최저~최고가·전일대비를 보여 줍니다. 자료가 없거나 휴장일·미지원 품목이면 카드를 통째로
+       숨깁니다(.hide). 요약 카드(.stats) 아래, 결과 패널 위에 둡니다. */
+    .garak-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      margin-bottom: 12px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+    }
+    .garak-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 6px 10px;
+      flex-wrap: wrap;
+    }
+    .garak-title {
+      margin: 0;
+      font-size: 19px;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+    }
+    .garak-when {
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--primary);
+      white-space: nowrap;
+    }
+    .garak-sub {
+      margin: 4px 0 8px;
+      font-size: 13px;
+      line-height: 1.5;
+      color: var(--muted);
+      word-break: keep-all;
+    }
+    .garak-group {
+      margin-top: 8px;
+      padding: 8px 10px 3px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #fbfdfb;
+    }
+    .garak-ghead {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+      padding-bottom: 6px;
+    }
+    .garak-ghead strong { font-size: 17px; font-weight: 800; }
+    .garak-unit {
+      padding: 2px 8px 3px;
+      border-radius: 999px;
+      background: var(--primary-soft);
+      color: #1f5c3d;
+      font-size: 13.5px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+    .garak-row {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      align-items: baseline;
+      column-gap: 8px;
+      padding: 7px 0 8px;
+      border-top: 1px solid #e9efe9;
+    }
+    .garak-grade {
+      align-self: center;
+      min-width: 32px;
+      padding: 4px 2px 5px;
+      border-radius: 8px;
+      background: #eaf3ec;
+      color: #1f5c3d;
+      font-size: 15px;
+      font-weight: 800;
+      text-align: center;
+      white-space: nowrap;
+    }
+    /* 등급 색 — 특(진한 초록) · 상(연초록) · 보통(회녹) · 중/하(옅은 회색) */
+    .garak-grade.g0 { background: #1f7a4c; color: #fff; }
+    .garak-grade.g1 { background: #d5eedd; color: #14532d; }
+    .garak-grade.g2 { background: #edf1ed; color: #3f4a42; }
+    .garak-grade.g3, .garak-grade.g4 { background: #f1f3f5; color: #55606b; }
+    .garak-avg {
+      font-size: 25px;
+      font-weight: 800;
+      line-height: 1.15;
+      letter-spacing: -0.01em;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .garak-avg small {
+      margin-left: 2px;
+      font-size: 14px;
+      font-weight: 700;
+      color: #3a4a3f;
+    }
+    .garak-delta {
+      font-size: 14px;
+      font-weight: 800;
+      line-height: 1.3;
+      font-variant-numeric: tabular-nums;
+      text-align: right;
+      white-space: nowrap;
+    }
+    .garak-delta em { font-style: normal; font-weight: 700; }
+    .garak-delta.up { color: #c0392b; }
+    .garak-delta.down { color: #1d4ed8; }
+    .garak-delta.flat { color: var(--muted); font-weight: 700; }
+    .garak-range {
+      grid-column: 2 / -1;
+      margin-top: 1px;
+      font-size: 13.5px;
+      line-height: 1.45;
+      color: #4b594f;
+      font-variant-numeric: tabular-nums;
+    }
+    .garak-more {
+      display: block;
+      width: 100%;
+      min-height: 44px;
+      margin-top: 9px;
+      padding: 8px 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #fff;
+      color: var(--primary);
+      font-size: 15px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .garak-more:active { background: #e6efe8; }
+    .garak-more:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+    .garak-foot {
+      margin: 9px 0 0;
+      font-size: 12.5px;
+      line-height: 1.5;
+      color: #5d6b60;
+      word-break: keep-all;
+    }
     .toolbar {
       display: flex;
       justify-content: space-between;
@@ -1396,6 +1540,12 @@
       /* 가격 분석: 폰에서는 카드 여백을 줄이고 요약 칸은 한 줄에 하나씩 */
       .tabbar { gap: 5px; padding: 4px; }
       .tab { min-height: 50px; font-size: 16px; }
+      /* 가락시장 등급별 시세 — 폰에서는 카드 여백을 줄이고 가격 숫자는 그대로 크게 */
+      .garak-card { padding: 12px 8px 12px; border-radius: 12px; }
+      .garak-title { font-size: 18px; }
+      .garak-group { padding: 8px 8px 3px; }
+      .garak-avg { font-size: 24px; }
+      .garak-range { font-size: 13px; }
       .an-card { padding: 12px 10px 14px; }
       .an-title { font-size: 18px; }
       /* 기간 칩(1주일~3년·5개년·직접 설정)이 360px에서도 고르게 줄바꿈되게 여백만 줄입니다 */
@@ -1561,6 +1711,21 @@
     </section>
 
     <p class="outlier-note" id="outlierNote" role="status" aria-live="polite"></p>
+
+    <!-- 가락시장 등급별 시세 — 서울시농수산식품공사(가락시장) 공공데이터(도매시장법인 거래)의
+         특·상·보통·하 등급별 평균·최저~최고·전일대비입니다. 위 요약 카드(aT 실시간 전수자료)와는
+         원천이 달라 값이 다를 수 있음을 아래 문구로 밝힙니다. 자료가 없거나 휴장일·미지원 품목이면
+         오류 안내 없이 카드를 통째로 숨깁니다. -->
+    <section class="garak-card hide" id="garakCard" aria-labelledby="garakTitle">
+      <div class="garak-head">
+        <h2 class="garak-title" id="garakTitle">가락시장 등급별 시세</h2>
+        <span class="garak-when" id="garakWhen"></span>
+      </div>
+      <p class="garak-sub">서울시농수산식품공사 가락시장(도매시장법인 거래) 공식 자료 · 등급별 평균 경락가</p>
+      <div id="garakBody"></div>
+      <button type="button" class="garak-more hide" id="garakMore" aria-expanded="false"></button>
+      <p class="garak-foot" id="garakFoot">최저~최고는 그 등급의 낙찰가 범위이고, 전일대비는 전일 평균가와 비교한 값(원·%)입니다. 산지 구분 없이 가락시장에 반입된 전체 물량 기준이며, 위의 도매시장·산지 선택과 관계없이 가락시장 시세를 따로 보여 줍니다.</p>
+    </section>
 
     <section class="panel">
       <!-- 결과 영역 전환 탭 — 검색창과 위 요약 카드는 그대로 두고, 아래 결과 영역만 바꿉니다. -->
@@ -3153,6 +3318,207 @@
       return `이상치 의심 — 같은 품목·규격(${o.group}) ${fmt(o.count)}건 중앙값 ${fmt(Math.round(o.base))}원의 ${o.ratio.toFixed(1)}배입니다. 자릿수 오타로 보고 집계에서 뺐습니다(표에는 그대로).`;
     }
 
+    // ══ 가락시장 등급별 시세 (2026-12-18) ═════════════════════════
+    // 서울시농수산식품공사(가락시장) 공공데이터 오픈API를 부르는 /api/garak에서 등급(특·상·보통·하)별
+    // 평균가·최저~최고가·전일대비를 받아 카드로 보여 줍니다. 이 자료는 서울가락시장(도매시장법인 거래)
+    // 전체 기준이라 위의 도매시장·산지 선택과 따로 움직이고, 품목과 날짜만 따라갑니다.
+    //   · 자료가 없거나 휴장일·미지원 품목·통신 실패일 때는 카드를 조용히 감춥니다(오류 배너 없음).
+    //   · 품목·날짜가 바뀌면 앞 응답은 순번으로 버립니다.
+    // 아래 [GARAK-PURE] 표시 사이의 순수 함수는 단위 테스트(scripts/test-garak.mjs)가 그대로 뽑아 검증합니다.
+    // [GARAK-PURE:START]
+    const GARAK_GRADE_ORDER = ["특", "상", "보통", "중", "하"];
+
+    // 등급 순서 — 특(0) 상(1) 보통(2) 중(3) 하(4), 그 밖의 등급은 맨 뒤(9)
+    function garakGradeIndex(grade) {
+      const i = GARAK_GRADE_ORDER.indexOf(String(grade == null ? "" : grade).trim());
+      return i < 0 ? 9 : i;
+    }
+
+    // 검색어와 품목명이 얼마나 가까운지 — 똑같으면 0, 검색어로 시작하면 1, 포함하면 2
+    function garakMatchRank(name, query) {
+      const n = String(name == null ? "" : name).replace(/\s+/g, "").toLowerCase();
+      const q = String(query == null ? "" : query).replace(/\s+/g, "").toLowerCase();
+      if (!q) return 2;
+      if (n === q) return 0;
+      if (n.indexOf(q) === 0) return 1;
+      if (n.indexOf(q) >= 0) return 2;
+      return 3;
+    }
+
+    // 원천 행([]) → 품목명·규격별 묶음 [{ name, unit, rows: [등급 순...] }]
+    //   묶음 순서: 검색어와 가까운 순(똑같은 이름 → 검색어로 시작 → 포함), 같으면 원천이 준 순서.
+    function garakGroupsOf(rows, query) {
+      const map = new Map();
+      (Array.isArray(rows) ? rows : []).forEach((r, idx) => {
+        if (!r) return;
+        const key = `${r.name || ""}|${r.unit || ""}`;
+        if (!map.has(key)) map.set(key, { name: r.name || "", unit: r.unit || "", rows: [], idx });
+        map.get(key).rows.push(r);
+      });
+      const groups = Array.from(map.values());
+      groups.forEach((g) => g.rows.sort((a, b) => garakGradeIndex(a.grade) - garakGradeIndex(b.grade)));
+      groups.sort((a, b) => garakMatchRank(a.name, query) - garakMatchRank(b.name, query) || a.idx - b.idx);
+      return groups;
+    }
+
+    // 전일대비 — 원천 FLUC(원)와 전일 평균가(D_MARK_P)로 방향·금액·비율(%)을 냅니다.
+    //   { dir: 1(상승) | -1(하락) | 0(변동 없음) | null(값 없음), amount: 원, rate: % | null }
+    function garakDeltaOf(row) {
+      const n = row && row.fluc != null ? Number(row.fluc) : NaN;
+      if (!Number.isFinite(n)) return { dir: null, amount: null, rate: null };
+      const prev = row && row.prevAvg != null ? Number(row.prevAvg) : NaN;
+      const rate = Number.isFinite(prev) && prev > 0 ? (n / prev) * 100 : null;
+      return { dir: n > 0 ? 1 : n < 0 ? -1 : 0, amount: n, rate };
+    }
+
+    // 전일대비 표기 — "▲ +1,896원 (+2.7%)" · "▼ -6,125원 (-14.6%)" · "변동 없음"
+    function garakDeltaText(row) {
+      const d = garakDeltaOf(row);
+      if (d.dir === null) return "–";
+      if (d.dir === 0) return "변동 없음";
+      const sign = d.dir > 0 ? "+" : "-";
+      const money = `${sign}${Math.round(Math.abs(d.amount)).toLocaleString("ko-KR")}원`;
+      if (d.rate == null) return `${d.dir > 0 ? "▲" : "▼"} ${money}`;
+      return `${d.dir > 0 ? "▲" : "▼"} ${money} (${sign}${Math.abs(d.rate).toFixed(1)}%)`;
+    }
+    // [GARAK-PURE:END]
+
+    const GARAK_FIRST_SHOW = 3;   // 처음에 보여 줄 품목·규격 묶음 수(나머지는 '+ 더보기')
+    let garakSeq = 0;
+    let garakData = null;         // { date, item, query, rows, groups }
+    let garakExpanded = false;
+    let garakController = null;
+
+    // 카드를 감춥니다(자료 없음·휴장일·통신 실패 — 오류 안내는 띄우지 않음).
+    function hideGarak() {
+      garakData = null;
+      garakExpanded = false;
+      const card = document.getElementById("garakCard");
+      if (card) card.classList.add("hide");
+      const body = document.getElementById("garakBody");
+      if (body) body.innerHTML = "";
+      const more = document.getElementById("garakMore");
+      if (more) more.classList.add("hide");
+    }
+
+    // /api/garak 호출 — 품목명과 날짜(YYYYMMDD)로 가락시장 등급별 시세를 받아 카드를 그립니다.
+    function loadGarak(item, ymdRaw) {
+      const term = String(item == null ? "" : item).trim();
+      const ymd = String(ymdRaw == null ? "" : ymdRaw).replace(/[^0-9]/g, "");
+      const seq = ++garakSeq;
+      if (garakController) {
+        try { garakController.abort(); } catch (_) {}
+        garakController = null;
+      }
+      if (!term || ymd.length !== 8) {
+        hideGarak();
+        return;
+      }
+      let controller = null;
+      try { controller = new AbortController(); } catch (_) {}
+      garakController = controller;
+      let timer = 0;
+      if (controller) {
+        timer = setTimeout(() => { try { controller.abort(); } catch (_) {} }, 12000);
+      }
+      const params = new URLSearchParams({ item: term, date: ymd });
+      fetch(`/api/garak?${params.toString()}`, controller ? { signal: controller.signal } : undefined)
+        .then((res) => (res.ok ? res.json() : null))
+        .catch(() => null)
+        .then((json) => {
+          if (seq !== garakSeq) return;
+          if (timer) clearTimeout(timer);
+          if (controller && garakController === controller) garakController = null;
+          const rows = json && Array.isArray(json.rows) ? json.rows : [];
+          if (!rows.length) {
+            hideGarak();
+            return;
+          }
+          const dateIso = json.date && String(json.date).length === 10
+            ? String(json.date)
+            : `${ymd.slice(0, 4)}-${ymd.slice(4, 6)}-${ymd.slice(6, 8)}`;
+          const query = json.query || term;
+          garakData = { date: dateIso, item: term, query, rows, groups: garakGroupsOf(rows, query) };
+          garakExpanded = false;
+          paintGarak();
+        });
+    }
+
+    function paintGarak() {
+      const card = document.getElementById("garakCard");
+      const body = document.getElementById("garakBody");
+      const more = document.getElementById("garakMore");
+      if (!card || !body) return;
+      const d = garakData;
+      if (!d || !d.groups || !d.groups.length) {
+        hideGarak();
+        return;
+      }
+      const groups = d.groups;
+      const whenEl = document.getElementById("garakWhen");
+      if (whenEl) whenEl.textContent = d.date && d.date.length === 10 ? `${dateLabel(d.date)} 기준` : "";
+
+      const shown = garakExpanded ? groups : groups.slice(0, GARAK_FIRST_SHOW);
+      body.innerHTML = shown
+        .map((g) => {
+          const rowsHtml = g.rows
+            .map((r) => {
+              const dl = garakDeltaOf(r);
+              const cls = dl.dir === 1 ? "up" : dl.dir === -1 ? "down" : "flat";
+              const arrow = dl.dir === 1 ? "▲" : dl.dir === -1 ? "▼" : "";
+              const sign = dl.dir === 1 ? "+" : dl.dir === -1 ? "-" : "";
+              const pct = dl.rate == null || dl.dir !== 1 && dl.dir !== -1
+                ? ""
+                : ` <em>(${sign}${Math.abs(dl.rate).toFixed(1)}%)</em>`;
+              const deltaHtml = dl.dir === 0
+                ? "변동 없음"
+                : dl.dir === null
+                  ? "–"
+                  : `${arrow} ${sign}${fmt(Math.abs(dl.amount))}원${pct}`;
+              const gradeCls = `g${Math.min(garakGradeIndex(r.grade), 4)}`;
+              return `<div class="garak-row">
+            <span class="garak-grade ${gradeCls}">${esc(r.grade || "-")}</span>
+            <span class="garak-avg">${fmt(r.avg)}<small>원</small></span>
+            <span class="garak-delta ${cls}">${deltaHtml}</span>
+            <span class="garak-range">최저 ${fmt(r.min)} ~ 최고 ${fmt(r.max)}원${r.prevAvg ? ` · 전일 ${fmt(r.prevAvg)}원` : ""}</span>
+          </div>`;
+            })
+            .join("");
+          return `<div class="garak-group">
+          <div class="garak-ghead"><strong>${esc(g.name)}</strong>${g.unit ? `<span class="garak-unit">${esc(g.unit)}</span>` : ""}</div>
+          ${rowsHtml}
+        </div>`;
+        })
+        .join("");
+
+      if (more) {
+        const restCount = groups.length - GARAK_FIRST_SHOW;
+        if (restCount > 0) {
+          more.textContent = garakExpanded ? "접기" : `+ 더보기 (${restCount}개)`;
+          more.setAttribute("aria-expanded", String(garakExpanded));
+          more.classList.remove("hide");
+        } else {
+          more.classList.add("hide");
+        }
+      }
+      card.classList.remove("hide");
+    }
+
+    // '+ 더보기 / 접기' — 남은 품목·규격 묶음을 펼치거나 처음 세 개만 남깁니다(조회는 그대로).
+    // 손가락 아래에 있던 버튼이 그 자리에 머물도록 화면 밀림만큼 스크롤을 되돌립니다.
+    (function setupGarakMore() {
+      const more = document.getElementById("garakMore");
+      if (!more) return;
+      more.addEventListener("click", () => {
+        const before = more.getBoundingClientRect();
+        garakExpanded = !garakExpanded;
+        paintGarak();
+        const after = more.getBoundingClientRect();
+        const dy = after.top - before.top;
+        if (Math.abs(dy) > 0.5) window.scrollBy(0, dy);
+      });
+    })();
+
     // ── 조회 ────────────────────────────────────────────────────
     // 원칙: 통신이 실패해도 화면에 이미 나온 값은 절대 지우지 않습니다.
     //   · 통신 실패(오프라인·타임아웃·HTTP 오류·JSON 깨짐) → 지금 값을 그대로 두고 안내만 표시
@@ -3185,6 +3551,9 @@
       // 이전에 낸 요청은 버립니다(느린 응답이 최신 결과를 덮어쓰지 않게).
       const seq = ++requestSeq;
       beginLoading();
+      // 가락시장 등급별 시세는 aT 경락 내역과 별개 원천이라 바로 같이 부릅니다.
+      // (요청한 날짜에 경락이 없어 직전 경락일을 보여 주면 아래 정상 응답 처리에서 그 날짜로 다시 받습니다.)
+      loadGarak(cond.item, cond.date);
       if (activeController) {
         try { activeController.abort(); } catch (_) {}
       }
@@ -3322,6 +3691,9 @@
       // 화면 위 안내와 배지·표 제목에 붙입니다(오늘 가격으로 오해하지 않도록).
       shownFallback = fbInfo;
       showFallbackNotice(fbInfo);
+      // 가락시장 등급별 시세도 같은 날짜 기준으로 — 요청일에 경락이 없어 직전 경락일을 보여 주는 중이면
+      // 그 날짜로 다시 받습니다(휴장일에도 가락시장 시세가 비지 않게).
+      if (fbInfo && fbInfo.resolved) loadGarak(cond.item, fbInfo.resolved.replace(/-/g, ""));
       // 직전 경락일 자료를 보여 줄 때도 배지는 '실시간 연동'으로 둡니다(실시간 경락 데이터를 쓰고 있으므로).
       // 어느 날짜 기준인지는 바로 위 안내 문구가 알려 줍니다.
       if (fbInfo) setBadge("실시간 연동", "live");
@@ -3351,6 +3723,8 @@
       paintedRowKeys = [];
       paintedRows = [];
       isIdle = true;
+      garakSeq++;
+      hideGarak(); // 품목이 비었으면 가락시장 등급별 시세 카드도 감춥니다
 
       hideSourceDown();
       setBadge("조회 대기", "live");

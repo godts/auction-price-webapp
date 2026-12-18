@@ -33,6 +33,10 @@ Cloudflare 대시보드 → Workers & Pages → `auction-price-webapp` → Setti
   넣으면 1·2차 경로가 모두 죽었을 때 3차 경로로 `http://data.mafra.go.kr:7080` 오픈API를 씁니다
   (쥬키니호박·딸기 등 품목 코드와 산지까지 그대로 옵니다). 키가 없으면 이 경로는 조용히 건너뜁니다.
   발급: data.mafra.go.kr 회원가입 → 해당 데이터(전국 공영도매시장 실시간 경매정보) 오픈 API 신청 → API_KEY 확인.
+- `GARAK_API_PASSWD` (secret, 2026-12-18) — 서울시농수산식품공사(가락시장) 공공데이터 「품목별등급별가격(도매시장법인거래)」
+  오픈API의 인증번호(passwd). `/api/garak`(화면의 가락시장 등급별 시세 카드)이 씁니다. 값이 없으면 `/api/garak`는
+  조용히 빈 결과(`noKey: true`)를 돌려주고 카드는 숨겨집니다. 금고에는 같은 이름(`GARAK_API_PASSWD`)으로 보관.
+- `GARAK_API_ID` (선택, 평문) — 가락시장 오픈API 아이디. 없으면 기본 `16335`(수정불가 값).
 
 로컬 개발용 값은 저장소에 커밋하지 않는 `.env`에 둡니다.
 
@@ -57,6 +61,23 @@ Cloudflare 대시보드 → Workers & Pages → `auction-price-webapp` → Setti
 - 확인용 응답 헤더: `X-Cache: HIT|MISS`, `X-Cache-TTL`, `X-Mafra-Cache: HIT|MISS|NONE`.
 
 Vercel 백업 경로(`api/auction.js`)에는 `caches`가 없어 자동으로 건너뜁니다(로직·응답은 동일).
+
+### 가락시장 등급별 시세 경로 (`/api/garak`) — 2026-12-18
+
+`functions/api/garak.js`가 `/api/garak`로 응답합니다. 화면의 **가락시장 등급별 시세** 카드(특·상·보통·하) 전용입니다.
+
+- 원천: 서울시농수산식품공사(가락시장) 공공데이터 「(신)유통정보 - 품목별등급별가격(도매시장법인거래)」
+  (`https://www.garak.co.kr/homepage/publicdata/dataJsonOpen.do`, `id=16335`, `dataid=data36`, `p_pos_gubun=1`, `s_pum_nm=2`).
+- 호출: `GET /api/garak?item=쥬키니&date=20261218`. `item`은 품목명(표기 변형은 auction.js와 같은 `ITEM_VARIANTS` 표로 원천 표기로 이어서 시도).
+  `s_pummok` 한글은 **UTF-8 URL 인코딩**으로 보냅니다(2026-12-18 실측: EUC-KR 인코딩은 0건).
+- 응답: `{"date":"2026-12-18","item":"쥬키니","query":"쥬키니","source":"garak","rows":[{name,grade,unit,avg,min,max,fluc,prevAvg,prevRate,weekAvg,weekRate,yearAvg,yearRate,rowno}]}`.
+  값에서 쉼표·공백을 떼고 음수·소수를 보존합니다. 쪽 크기 500행, 한 쪽이 꽉 차면 `pageidx`를 올려 이어 받습니다(최대 4쪽).
+- 캐시: 엣지 캐시(`caches.default`)에 `날짜·검색어` 조합으로 담습니다. 당일 120초, 지난 날짜 600초, 오늘 빈 결과 30초(오전에 굳지 않게).
+  `X-Cache: HIT|MISS` 헤더로 확인합니다. 오류는 캐시하지 않습니다(`no-store`).
+- 값이 없거나 미지원 품목·휴장일: 200 + 빈 `rows`(화면은 오류 안내 없이 카드를 숨김). 인증번호 없음: 200 + `noKey: true`.
+  원천 통신 실패·HTTP 500(잘못된 인증번호 포함): 503 `{"error":"source_unavailable","retryable":true}`.
+- 인증번호는 응답·로그·캐시 키에 넣지 않습니다. 하루 호출 한도는 10,000회로, 캐시가 넘치지 않게 보호합니다.
+- 단위 테스트: `node scripts/test-garak.mjs` — 값 파싱, 표기 변형, 응답 풀기, 날짜·캐시 규칙, `onRequest`의 URL·빈 결과·오류·페이지 연결(가짜 fetch).
 
 ### 정산 자료 경로 (`/api/history`) — 2026-12-07
 
