@@ -131,7 +131,10 @@ npx wrangler pages deploy dist --project-name=auction-price-webapp --branch=main
 
 다른 폴더(예: `~/.tools/wrangler`)에서 `wrangler pages deploy /…/dist`를 실행하면 **정적 파일만 올라가고
 Functions(`functions/`)가 빠진 채 배포**됩니다. 이때 화면은 정상처럼 보이지만 `/api/auction` 요청이
-`index.html`(HTML)을 돌려줘 조회가 실패합니다. 2026-12-14에 이 방식으로 배포해 13분쯤 이 상태가 있었습니다.
+`index.html`(HTML)을 돌려줘 조회가 실패합니다. 2026-12-14에 이 방식으로 배포해 13분쯤 이 상태가 있었고,
+2026-12-19 08:3x에도 같은 실수로 약 6분간 같은 상태가 있었습니다(같은 명령을 이 폴더에서 다시 실행해 즉시 복구).
+실행 위치를 헷갈리지 않도록, `wrangler` 실행 파일은 절대경로로 부르더라도 **작업 폴더(cwd)는 반드시
+`projects/auction-price-webapp`** 으로 둡니다.
 
 - Functions가 실렸는지는 배포 출력의 **`✨ Uploading Functions bundle`** 줄로 확인합니다. 이 줄이 없으면 빠진 것입니다.
 - 배포 뒤 `curl -s https://auction.jacobtalktoyou.com/api/auction?item=배추 | head -c 80`로 JSON(`{"demo":…`)인지 확인합니다.
