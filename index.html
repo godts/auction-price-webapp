@@ -2842,6 +2842,9 @@
       const sourceFailed = realtimeFailed || originFailed;
       if (!sourceFailed && !partial && !dateFallback) return null; // 정상 수집·정상 빈 결과
 
+      // 보여 드릴 행이 하나도 없는지 — 장애로 아무 자료도 못 받은 경우와 구분해 문구를 바꿉니다.
+      const hasData = (Number(j.total) || 0) > 0 || (Array.isArray(j.rows) && j.rows.length > 0);
+
       const reqTxt = requested && requested === String(r.today || "")
         ? `오늘(${noticeDateText(requested)})`
         : noticeDateText(requested);
@@ -2849,7 +2852,14 @@
       const lines = [];
       let kind; let title; let sig; let info = false;
 
-      if (sourceFailed) {
+      if (sourceFailed && !hasData) {
+        // 실시간·원천이 실패했고 대체 경로에서도 자료를 받지 못했습니다(화면은 '내역 없음').
+        kind = "source";
+        title = "시세를 불러오지 못했어요";
+        sig = `source:${resolved || requested}`;
+        lines.push("실시간 시세 서버에 장애가 있어 지금은 경락 자료를 불러오지 못하고 있어요.");
+        lines.push("잠시 후 다시 시도해 주세요.");
+      } else if (sourceFailed) {
         kind = "source";
         title = "실시간 시세 서버 장애 안내";
         sig = `source:${resolved || requested}`;
@@ -2865,12 +2875,18 @@
           : "실시간 수치와 차이가 있을 수 있어요.");
       } else if (partial) {
         kind = "partial";
-        title = "일부 시장 자료가 빠져 있어요";
         sig = `partial:${resolved || requested}`;
-        lines.push(dateFallback
-          ? `${reqTxt || "요청하신 날짜"} 경락 내역이 아직 없어 가장 최근 경락일(${resTxt}) 자료를 보여드리고 있는데, 일부 시장은 받지 못해 빠져 있어요.`
-          : `${resTxt} 자료 가운데 일부 시장은 받지 못해 빠져 있어요.`);
-        lines.push("빠진 시장이 있어 실제 거래와 차이가 있을 수 있어요.");
+        if (!hasData) {
+          title = "시세를 불러오지 못했어요";
+          lines.push(`일부 시장 자료를 받지 못해 ${resTxt || "요청하신 날짜"} 경락 내역을 불러오지 못했어요.`);
+          lines.push("잠시 후 다시 시도해 주세요.");
+        } else {
+          title = "일부 시장 자료가 빠져 있어요";
+          lines.push(dateFallback
+            ? `${reqTxt || "요청하신 날짜"} 경락 내역이 아직 없어 가장 최근 경락일(${resTxt}) 자료를 보여드리고 있는데, 일부 시장은 받지 못해 빠져 있어요.`
+            : `${resTxt} 자료 가운데 일부 시장은 받지 못해 빠져 있어요.`);
+          lines.push("빠진 시장이 있어 실제 거래와 차이가 있을 수 있어요.");
+        }
       } else {
         kind = "date";
         title = "가장 최근 경락일 기준으로 보여드려요";

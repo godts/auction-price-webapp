@@ -361,6 +361,27 @@ await test("3차 키가 없으면 실시간·원천 실패 시 바로 503 + meta
   assert.equal(r.body.meta.partial, false);
 });
 
+await test("실시간·원천 실패 후 3차 경로도 빈 결과 — 200 빈 rows지만 meta.empty·primaryFailed로 장애 표시", async () => {
+  mockFetch({
+    realtime: () => serviceError(),
+    origin: () => serviceError(),
+    mafra: () => new Response(mafraXml([]), { status: 200 }),
+  });
+  const r = await callApi(`item=${encodeURIComponent("쥬키니")}&date=${ymd(TODAY)}&fallbackLatest=0`);
+  globalThis.fetch = realFetch;
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.body.rows, []);
+  assert.equal(r.body.meta.empty, true);
+  assert.equal(r.body.meta.primaryFailed, true);
+  assert.equal(r.body.meta.realtimeFailed, true);
+  assert.equal(r.body.meta.partial, false);
+  const inc = front.noticeIncidentOf({ httpStatus: 200, json: r.body, today: TODAY });
+  assert.equal(inc.kind, "source");
+  assert.equal(inc.title, "시세를 불러오지 못했어요");
+  assert.ok(inc.lines[0].includes("불러오지 못하고 있어요"));
+  assert.ok(!inc.lines.join(" ").includes("대신 마감 자료")); // 보여 줄 자료가 없는데 '보여드리고 있어요'라고 하지 않습니다
+});
+
 // ══ 2. 프론트 순수 함수 ══════════════════════════════════════════════
 await test("noticeIncidentOf — 통신 오류(타임아웃·오프라인)와 5xx는 모두 failed", () => {
   const off = front.noticeIncidentOf({ httpStatus: null, networkError: true, json: null });
@@ -413,6 +434,27 @@ await test("noticeIncidentOf — meta가 있으면 예전 degraded/source보다 
   assert.equal(inc.kind, "source");
   assert.equal(inc.sig, `source:${YESTERDAY}`);
   assert.ok(inc.lines[1].includes("일부 시장"));
+});
+
+await test("noticeIncidentOf — 장애로 행이 하나도 없을 때(empty)는 '불러오지 못했어요' 문구", () => {
+  const emptyFail = {
+    requestedDate: TODAY, resolvedDate: TODAY, source: "realtime", degraded: true, isFallbackDate: false, total: 0, rows: [],
+    meta: { requestedDate: TODAY, resolvedDate: TODAY, source: "realtime", dateFallback: false, realtimeFailed: true, originFailed: true, primaryFailed: true, partial: false, markets: null, empty: true },
+  };
+  const inc = front.noticeIncidentOf({ httpStatus: 200, json: emptyFail, today: TODAY });
+  assert.equal(inc.kind, "source");
+  assert.equal(inc.title, "시세를 불러오지 못했어요");
+  assert.ok(inc.lines[0].includes("실시간 시세 서버에 장애"));
+  assert.ok(inc.lines[0].includes("불러오지 못하고 있어요"));
+
+  const emptyPartial = {
+    requestedDate: YESTERDAY, resolvedDate: YESTERDAY, source: "mafra", isFallbackDate: false, total: 0, rows: [],
+    meta: { requestedDate: YESTERDAY, resolvedDate: YESTERDAY, source: "mafra", dateFallback: false, realtimeFailed: false, originFailed: false, primaryFailed: false, partial: true, markets: { tried: 32, ok: 1, failed: 3, skipped: 28 }, empty: true },
+  };
+  const p = front.noticeIncidentOf({ httpStatus: 200, json: emptyPartial, today: TODAY });
+  assert.equal(p.kind, "partial");
+  assert.equal(p.title, "시세를 불러오지 못했어요");
+  assert.ok(p.lines[0].includes("불러오지 못했어요"));
 });
 
 await test("noticeSuppressed — 세션(seen)과 하루(mute) 중복 방지", () => {
