@@ -594,22 +594,48 @@
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: var(--radius);
-      padding: 14px;
+      padding: 0;
       margin-bottom: 12px;
       box-shadow: 0 1px 3px rgba(0,0,0,0.03);
     }
-    .garak-head {
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: 6px 10px;
-      flex-wrap: wrap;
-    }
+    /* 접기·펼치기 — 카드 기본 상태는 접힘입니다. 헤더 전체(제목·기준 날짜·힌트·화살표)를
+       누르면 아래 본문(#garakPanel)이 내려오고, 다시 누르면 접힙니다. */
     .garak-title {
       margin: 0;
       font-size: 19px;
       font-weight: 800;
       letter-spacing: -0.01em;
+    }
+    .garak-toggle {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px 10px;
+      width: 100%;
+      min-height: 52px;
+      padding: 10px 14px 11px;
+      border: 0;
+      border-radius: var(--radius);
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      letter-spacing: inherit;
+      text-align: left;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+    }
+    .garak-toggle:active { background: #f0f6f1; }
+    .garak-toggle:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+    .garak-card.open .garak-toggle {
+      border-radius: var(--radius) var(--radius) 0 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .garak-toggle-main {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+      min-width: 0;
     }
     .garak-when {
       font-size: 14px;
@@ -617,8 +643,30 @@
       color: var(--primary);
       white-space: nowrap;
     }
+    .garak-when:empty { display: none; }
+    .garak-toggle-side {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      flex: none;
+    }
+    .garak-hint {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .garak-caret {
+      display: inline-block;
+      width: 15px;
+      font-size: 17px;
+      line-height: 1;
+      color: var(--primary);
+      text-align: center;
+    }
+    .garak-panel { padding: 10px 14px 14px; }
     .garak-sub {
-      margin: 4px 0 8px;
+      margin: 0 0 8px;
       font-size: 13px;
       line-height: 1.5;
       color: var(--muted);
@@ -1541,8 +1589,10 @@
       .tabbar { gap: 5px; padding: 4px; }
       .tab { min-height: 50px; font-size: 16px; }
       /* 가락시장 등급별 시세 — 폰에서는 카드 여백을 줄이고 가격 숫자는 그대로 크게 */
-      .garak-card { padding: 12px 8px 12px; border-radius: 12px; }
+      .garak-card { padding: 0; border-radius: 12px; }
       .garak-title { font-size: 18px; }
+      .garak-toggle { padding: 9px 10px 10px; }
+      .garak-panel { padding: 9px 8px 12px; }
       .garak-group { padding: 8px 8px 3px; }
       .garak-avg { font-size: 24px; }
       .garak-range { font-size: 13px; }
@@ -1717,14 +1767,25 @@
          원천이 달라 값이 다를 수 있음을 아래 문구로 밝힙니다. 자료가 없거나 휴장일·미지원 품목이면
          오류 안내 없이 카드를 통째로 숨깁니다. -->
     <section class="garak-card hide" id="garakCard" aria-labelledby="garakTitle">
-      <div class="garak-head">
-        <h2 class="garak-title" id="garakTitle">가락시장 등급별 시세</h2>
-        <span class="garak-when" id="garakWhen"></span>
+      <!-- 헤더 전체가 접기·펼치기 버튼입니다. 기본은 접힌 상태라 화면을 길게 차지하지 않습니다. -->
+      <h2 class="garak-title">
+        <button type="button" class="garak-toggle" id="garakToggle" aria-expanded="false" aria-controls="garakPanel">
+          <span class="garak-toggle-main">
+            <span id="garakTitle">가락시장 등급별 시세</span>
+            <span class="garak-when" id="garakWhen"></span>
+          </span>
+          <span class="garak-toggle-side">
+            <span class="garak-hint" id="garakHint">눌러서 펼치기</span>
+            <span class="garak-caret" id="garakCaret" aria-hidden="true">▸</span>
+          </span>
+        </button>
+      </h2>
+      <div class="garak-panel hide" id="garakPanel">
+        <p class="garak-sub">서울시농수산식품공사 가락시장(도매시장법인 거래) 공식 자료 · 등급별 평균 경락가</p>
+        <div id="garakBody"></div>
+        <button type="button" class="garak-more hide" id="garakMore" aria-expanded="false"></button>
+        <p class="garak-foot" id="garakFoot">최저~최고는 그 등급의 낙찰가 범위이고, 전일대비는 전일 평균가와 비교한 값(원·%)입니다. 산지 구분 없이 가락시장에 반입된 전체 물량 기준이며, 위의 도매시장·산지 선택과 관계없이 가락시장 시세를 따로 보여 줍니다.</p>
       </div>
-      <p class="garak-sub">서울시농수산식품공사 가락시장(도매시장법인 거래) 공식 자료 · 등급별 평균 경락가</p>
-      <div id="garakBody"></div>
-      <button type="button" class="garak-more hide" id="garakMore" aria-expanded="false"></button>
-      <p class="garak-foot" id="garakFoot">최저~최고는 그 등급의 낙찰가 범위이고, 전일대비는 전일 평균가와 비교한 값(원·%)입니다. 산지 구분 없이 가락시장에 반입된 전체 물량 기준이며, 위의 도매시장·산지 선택과 관계없이 가락시장 시세를 따로 보여 줍니다.</p>
     </section>
 
     <section class="panel">
@@ -3386,19 +3447,36 @@
     const GARAK_FIRST_SHOW = 3;   // 처음에 보여 줄 품목·규격 묶음 수(나머지는 '+ 더보기')
     let garakSeq = 0;
     let garakData = null;         // { date, item, query, rows, groups }
-    let garakExpanded = false;
+    let garakExpanded = false;    // '+ 더보기' — 남은 품목·규격 묶음 펼침
+    let garakOpen = false;        // 카드 본문 접기·펼치기 — 기본은 접힘
     let garakController = null;
+
+    // 카드의 접힘/펼침 상태를 버튼(aria-expanded)·본문·힌트·화살표에 반영합니다.
+    function syncGarakOpen() {
+      const card = document.getElementById("garakCard");
+      const toggle = document.getElementById("garakToggle");
+      const panel = document.getElementById("garakPanel");
+      const hint = document.getElementById("garakHint");
+      const caret = document.getElementById("garakCaret");
+      if (card) card.classList.toggle("open", garakOpen);
+      if (toggle) toggle.setAttribute("aria-expanded", String(garakOpen));
+      if (panel) panel.classList.toggle("hide", !garakOpen);
+      if (hint) hint.textContent = garakOpen ? "접기" : "눌러서 펼치기";
+      if (caret) caret.textContent = garakOpen ? "▾" : "▸";
+    }
 
     // 카드를 감춥니다(자료 없음·휴장일·통신 실패 — 오류 안내는 띄우지 않음).
     function hideGarak() {
       garakData = null;
       garakExpanded = false;
+      garakOpen = false;
       const card = document.getElementById("garakCard");
       if (card) card.classList.add("hide");
       const body = document.getElementById("garakBody");
       if (body) body.innerHTML = "";
       const more = document.getElementById("garakMore");
       if (more) more.classList.add("hide");
+      syncGarakOpen();
     }
 
     // /api/garak 호출 — 품목명과 날짜(YYYYMMDD)로 가락시장 등급별 시세를 받아 카드를 그립니다.
@@ -3440,6 +3518,7 @@
           const query = json.query || term;
           garakData = { date: dateIso, item: term, query, rows, groups: garakGroupsOf(rows, query) };
           garakExpanded = false;
+          garakOpen = false; // 새 자료는 접힌 상태로 보여 줍니다
           paintGarak();
         });
     }
@@ -3501,8 +3580,24 @@
           more.classList.add("hide");
         }
       }
+      syncGarakOpen();
       card.classList.remove("hide");
     }
+
+    // 헤더(제목·기준 날짜·힌트·화살표)를 누르면 아래 본문을 펼치거나 접습니다.
+    (function setupGarakToggle() {
+      const toggle = document.getElementById("garakToggle");
+      if (!toggle) return;
+      toggle.addEventListener("click", () => {
+        garakOpen = !garakOpen;
+        if (!garakOpen && garakExpanded) {
+          garakExpanded = false; // 카드를 접으면 '+ 더보기'도 처음 세 모음으로 되돌립니다
+          paintGarak();
+          return;
+        }
+        syncGarakOpen();
+      });
+    })();
 
     // '+ 더보기 / 접기' — 남은 품목·규격 묶음을 펼치거나 처음 세 개만 남깁니다(조회는 그대로).
     // 손가락 아래에 있던 버튼이 그 자리에 머물도록 화면 밀림만큼 스크롤을 되돌립니다.
