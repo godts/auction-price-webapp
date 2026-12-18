@@ -1567,6 +1567,114 @@
       .to-top { transition: opacity 0.01s linear; }
       .to-top.show { transform: none; }
     }
+    /* ── 장애·폴백 공지 팝업 ──────────────────────────────────
+       평소 조회 중에는 뜨지 않고, 실제 장애·폴백·전체 실패가 감지됐을 때만
+       자동으로 뜨는 닫기 가능한 모달입니다. 360px 폰에서도 여백 안에 들어오고,
+       손가락으로 누르기 쉬운 크기(확인 버튼 50px 높이)를 지킵니다. */
+    .notice-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: rgba(13, 26, 18, 0.6);
+      animation: noticeFade 0.16s ease-out;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .notice-backdrop[hidden] { display: none; }
+    .notice-modal {
+      width: 100%;
+      max-width: 420px;
+      max-height: calc(100vh - 32px);
+      overflow-y: auto;
+      background: #fff;
+      color: var(--text);
+      border-radius: 18px;
+      padding: 22px 20px 18px;
+      box-shadow: 0 18px 48px rgba(8, 24, 14, 0.34), 0 2px 6px rgba(8, 24, 14, 0.18);
+      animation: noticePop 0.18s ease-out;
+      outline: none;
+    }
+    .notice-head { display: flex; align-items: flex-start; gap: 10px; margin: 0 0 10px; }
+    .notice-ico {
+      flex: 0 0 auto;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 30px;
+      height: 30px;
+      margin-top: 1px;
+      border-radius: 50%;
+      background: var(--warn-soft);
+      border: 1.5px solid var(--warn-border);
+      color: var(--warn);
+      font-size: 17px;
+      font-weight: 900;
+      line-height: 1;
+    }
+    .notice-modal.info .notice-ico {
+      background: #e0f2fe;
+      border-color: #bae6fd;
+      color: #075985;
+    }
+    .notice-title {
+      margin: 0;
+      font-size: 19px;
+      font-weight: 800;
+      line-height: 1.35;
+      letter-spacing: -0.02em;
+      color: #16231b;
+      word-break: keep-all;
+    }
+    .notice-body p {
+      margin: 0 0 8px;
+      font-size: 15.5px;
+      line-height: 1.65;
+      color: #2b3a30;
+      word-break: keep-all;
+    }
+    .notice-body p:last-child { margin-bottom: 0; }
+    .notice-mute {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 44px;
+      margin: 10px 0 4px;
+      font-size: 14.5px;
+      color: var(--muted);
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .notice-mute input {
+      width: 20px;
+      height: 20px;
+      margin: 0;
+      flex: 0 0 auto;
+      accent-color: var(--primary);
+    }
+    .notice-ok {
+      width: 100%;
+      min-height: 50px;
+      margin-top: 2px;
+      border-radius: 12px;
+      font-size: 17px;
+      font-weight: 800;
+    }
+    .notice-ok:focus-visible, .notice-mute input:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+    body.notice-open { overflow: hidden; }
+    @keyframes noticeFade { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes noticePop { from { opacity: 0; transform: translateY(10px) scale(0.98); } to { opacity: 1; transform: none; } }
+    @media (prefers-reduced-motion: reduce) {
+      .notice-backdrop, .notice-modal { animation: none; }
+    }
+    @media (max-width: 640px) {
+      .notice-backdrop { padding: 12px; }
+      .notice-modal { padding: 20px 16px 16px; border-radius: 16px; max-height: calc(100vh - 24px); }
+      .notice-title { font-size: 18px; }
+      .notice-body p { font-size: 15px; }
+    }
     @media (max-width: 640px) {
       /* 폰 화면: 좌우 여백을 줄여 글씨를 키우면서도 품목·규격·물량·경락가
          네 열이 360px 폭에서 옆으로 밀지 않고 한 화면에 다 들어오게 합니다.
@@ -2014,6 +2122,24 @@
   <button id="toTopBtn" class="to-top" type="button" aria-label="맨 위로" title="맨 위로"><span aria-hidden="true">↑</span></button>
 
   <div class="toast" id="toast">복사되었습니다</div>
+
+  <!-- 장애·폴백 공지 팝업: 정상 조회에는 뜨지 않고, 실제 장애·폴백·전체 실패가 감지됐을 때만
+       자동으로 뜹니다. 확인 버튼·ESC·배경 클릭으로 닫히고, '오늘은 다시 보지 않기'를 고르면
+       그 장애 유형은 오늘 하루 다시 띄우지 않습니다. -->
+  <div class="notice-backdrop" id="noticeBackdrop" hidden>
+    <div class="notice-modal" id="noticeModal" role="alertdialog" aria-modal="true" aria-labelledby="noticeTitle" aria-describedby="noticeBody" tabindex="-1">
+      <div class="notice-head">
+        <span class="notice-ico" id="noticeIco" aria-hidden="true">!</span>
+        <h2 class="notice-title" id="noticeTitle"></h2>
+      </div>
+      <div class="notice-body" id="noticeBody"></div>
+      <label class="notice-mute" for="noticeMute">
+        <input type="checkbox" id="noticeMute" />
+        <span>오늘은 다시 보지 않기</span>
+      </label>
+      <button class="btn notice-ok" id="noticeOk" type="button">확인</button>
+    </div>
+  </div>
 
   <script>
     const SAMPLE_DATA = [
@@ -2649,6 +2775,237 @@
       clearTimeout(showToast.timer);
       showToast.timer = setTimeout(() => (t.style.display = "none"), ms || 2600);
     }
+
+    // ── 장애·폴백 공지 팝업 (2026-12-19 추가) ──────────────────
+    // 평소 정상 조회에는 아무것도 띄우지 않고(예전 원칙: 조회 중 안내를 계속 띄우지 않음),
+    // 실제 장애·폴백·전체 실패가 감지됐을 때만 닫기 가능한 모달로 알립니다.
+    // 같은 장애는 세션(탭) 안에 한 번만 자동으로 뜨고, '오늘은 다시 보지 않기'를 고르면
+    // 그 장애 유형은 오늘 하루(새로고침·새 탭 포함) 더 띄우지 않습니다.
+    // 아래 [NOTICE-PURE] 표시 사이의 순수 함수는 단위 테스트(scripts/test-notice.mjs)가 그대로 뽑아 씁니다.
+    // [NOTICE-PURE:START]
+    function noticeDateText(iso) {
+      const s = String(iso || "").slice(0, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return "";
+      return `${Number(s.slice(5, 7))}월 ${Number(s.slice(8, 10))}일`;
+    }
+
+    // 응답에서 장애·폴백을 판별합니다. 정상 수집이면 null.
+    //   res = { httpStatus, networkError, json, stale, today }
+    // json.meta(서버 auction.js가 붙이는 요약)가 있으면 그대로 쓰고, 예전 응답(meta 없음)은
+    // 기존 필드(degraded·source·isFallbackDate·checkedDates)로 추정합니다.
+    // 돌려주는 값: { kind, sig, title, lines, info } — kind는 failed·source·partial·date 중 하나.
+    function noticeIncidentOf(res) {
+      const r = res || {};
+      const j = r.json && typeof r.json === "object" ? r.json : null;
+      const meta = j && j.meta && typeof j.meta === "object" ? j.meta : null;
+
+      // 1) 전체 실패 — 통신 오류(타임아웃·오프라인·JSON 깨짐) 또는 5xx(503 source_unavailable 등)
+      if (r.networkError || (r.httpStatus != null && r.httpStatus >= 500)) {
+        return {
+          kind: "failed",
+          sig: "failed",
+          title: "시세를 불러오지 못했어요",
+          lines: r.stale
+            ? [
+                "일시적인 통신 오류로 새 시세를 불러오지 못해, 직전에 받은 값을 그대로 보여드리고 있어요.",
+                "잠시 뒤 '다시 시도'를 눌러 주세요.",
+              ]
+            : ["일시적인 통신 오류로 시세를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요."],
+          info: false,
+        };
+      }
+      if (!j) return null;
+
+      const requested = String((meta && meta.requestedDate) || j.requestedDate || "").slice(0, 10);
+      const resolved = String((meta && meta.resolvedDate) || j.resolvedDate || j.date || "").slice(0, 10);
+      const source = (meta && meta.source) || j.source || "";
+      const dateFallback = meta
+        ? !!meta.dateFallback
+        : j.isFallbackDate === true && !!resolved && resolved !== requested;
+
+      let realtimeFailed = false;
+      let originFailed = false;
+      let partial = false;
+      if (meta) {
+        realtimeFailed = !!meta.realtimeFailed;
+        originFailed = !!meta.originFailed;
+        partial = !!meta.partial;
+      } else {
+        // 예전 응답: degraded는 '실시간이 실패해 다른 경로로 받았을 때'만 true였습니다.
+        realtimeFailed = j.degraded === true && source !== "realtime";
+        const cd = Array.isArray(j.checkedDates) ? j.checkedDates[j.checkedDates.length - 1] : null;
+        const okDate = cd && cd.date === resolved ? cd : null;
+        const m = okDate && okDate.markets;
+        const hasRows = (Number(j.total) || 0) > 0 || (Array.isArray(j.rows) && j.rows.length > 0);
+        partial = source === "mafra" && !!m && hasRows && (Number(m.failed || 0) > 0 || Number(m.skipped || 0) > 0);
+      }
+      const sourceFailed = realtimeFailed || originFailed;
+      if (!sourceFailed && !partial && !dateFallback) return null; // 정상 수집·정상 빈 결과
+
+      const reqTxt = requested && requested === String(r.today || "")
+        ? `오늘(${noticeDateText(requested)})`
+        : noticeDateText(requested);
+      const resTxt = noticeDateText(resolved);
+      const lines = [];
+      let kind; let title; let sig; let info = false;
+
+      if (sourceFailed) {
+        kind = "source";
+        title = "실시간 시세 서버 장애 안내";
+        sig = `source:${resolved || requested}`;
+        if (dateFallback) {
+          lines.push(`실시간 시세 서버에 장애가 있어, ${reqTxt || "요청하신 날짜"} 대신 가장 최근 경락일(${resTxt}) 자료로 보여드리고 있어요.`);
+        } else {
+          lines.push(source === "origin"
+            ? "실시간 시세 서버에 장애가 있어, 대신 마감 후 확정된 자료로 보여드리고 있어요."
+            : "실시간 시세 서버에 장애가 있어, 대신 마감 자료로 보여드리고 있어요.");
+        }
+        lines.push(partial
+          ? "일부 시장 자료는 빠져 있어 실제 거래와 차이가 있을 수 있어요."
+          : "실시간 수치와 차이가 있을 수 있어요.");
+      } else if (partial) {
+        kind = "partial";
+        title = "일부 시장 자료가 빠져 있어요";
+        sig = `partial:${resolved || requested}`;
+        lines.push(dateFallback
+          ? `${reqTxt || "요청하신 날짜"} 경락 내역이 아직 없어 가장 최근 경락일(${resTxt}) 자료를 보여드리고 있는데, 일부 시장은 받지 못해 빠져 있어요.`
+          : `${resTxt} 자료 가운데 일부 시장은 받지 못해 빠져 있어요.`);
+        lines.push("빠진 시장이 있어 실제 거래와 차이가 있을 수 있어요.");
+      } else {
+        kind = "date";
+        title = "가장 최근 경락일 기준으로 보여드려요";
+        sig = `date:${resolved || requested}`;
+        info = true;
+        lines.push(`${reqTxt || "요청하신 날짜"} 경락 내역이 아직 없어 가장 최근 경락일(${resTxt}) 기준으로 보여드리고 있어요.`);
+        lines.push("휴장일이거나 아직 경매 전일 수 있어요.");
+      }
+
+      return { kind, sig, title, lines, info };
+    }
+
+    // 같은 장애를 이미 띄웠는지(세션), 오늘은 안 보기로 했는지(하루).
+    function noticeSuppressed(sig, seen, mute, todayIso) {
+      if (Array.isArray(seen) && seen.indexOf(sig) !== -1) return true;
+      if (mute && mute.date === todayIso && Array.isArray(mute.sigs) && mute.sigs.indexOf(sig) !== -1) return true;
+      return false;
+    }
+    function noticeWithSeen(seen, sig) {
+      const list = Array.isArray(seen) ? seen.filter((s) => s !== sig) : [];
+      list.push(sig);
+      return list.slice(-30);
+    }
+    function noticeWithMute(mute, sig, todayIso) {
+      const keep = mute && mute.date === todayIso && Array.isArray(mute.sigs) ? mute.sigs.filter((s) => s !== sig) : [];
+      keep.push(sig);
+      return { date: todayIso, sigs: keep.slice(-30) };
+    }
+    // [NOTICE-PURE:END]
+
+    const NOTICE_SEEN_KEY = "auctionPrice.noticeSeen.v1"; // 세션(탭) 안에서 이미 띄운 장애
+    const NOTICE_MUTE_KEY = "auctionPrice.noticeMute.v1"; // '오늘은 다시 보지 않기'(하루 동안)
+    let noticeCurrent = null;     // 지금 떠 있는 공지 { sig, today }
+    let noticeReturnFocus = null; // 닫을 때 포커스를 돌려줄 요소
+
+    function kstTodayIsoClient() {
+      return new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+    }
+    function readNoticeSeen() {
+      try {
+        const v = JSON.parse(sessionStorage.getItem(NOTICE_SEEN_KEY) || "[]");
+        return Array.isArray(v) ? v : [];
+      } catch (_) { return []; }
+    }
+    function writeNoticeSeen(list) {
+      try { sessionStorage.setItem(NOTICE_SEEN_KEY, JSON.stringify(list)); } catch (_) {}
+    }
+    function readNoticeMute() {
+      try {
+        const v = JSON.parse(localStorage.getItem(NOTICE_MUTE_KEY) || "null");
+        return v && typeof v === "object" ? v : null;
+      } catch (_) { return null; }
+    }
+    function writeNoticeMute(m) {
+      try { localStorage.setItem(NOTICE_MUTE_KEY, JSON.stringify(m)); } catch (_) {}
+    }
+
+    // 응답을 받을 때마다 부릅니다. 정상 응답이면 아무 일도 하지 않습니다.
+    function noticeCheck(res) {
+      let inc = null;
+      try { inc = noticeIncidentOf(res); } catch (_) { inc = null; }
+      if (!inc) return;
+      const todayIso = (res && res.today) || kstTodayIsoClient();
+      const seen = readNoticeSeen();
+      if (noticeSuppressed(inc.sig, seen, readNoticeMute(), todayIso)) return;
+      writeNoticeSeen(noticeWithSeen(seen, inc.sig));
+      noticeShow(inc, todayIso);
+    }
+
+    function noticeShow(inc, todayIso) {
+      const backdrop = document.getElementById("noticeBackdrop");
+      const modal = document.getElementById("noticeModal");
+      if (!backdrop || !modal) return;
+      noticeCurrent = { sig: inc.sig, today: todayIso };
+      noticeReturnFocus = document.activeElement && document.activeElement.focus ? document.activeElement : null;
+      modal.classList.toggle("info", !!inc.info);
+      const ico = document.getElementById("noticeIco");
+      if (ico) ico.textContent = inc.info ? "i" : "!";
+      document.getElementById("noticeTitle").textContent = inc.title;
+      const body = document.getElementById("noticeBody");
+      body.textContent = "";
+      (inc.lines || []).forEach((line) => {
+        const p = document.createElement("p");
+        p.textContent = line;
+        body.appendChild(p);
+      });
+      const mute = document.getElementById("noticeMute");
+      if (mute) mute.checked = false;
+      backdrop.hidden = false;
+      document.body.classList.add("notice-open");
+      // 포커스를 '확인' 버튼으로 옮겨, 낭독기가 제목·본문을 읽고 키보드로 바로 닫을 수 있게 합니다.
+      const ok = document.getElementById("noticeOk");
+      if (ok) ok.focus();
+    }
+
+    function noticeClose() {
+      const backdrop = document.getElementById("noticeBackdrop");
+      if (!backdrop || backdrop.hidden) return;
+      const mute = document.getElementById("noticeMute");
+      if (noticeCurrent && mute && mute.checked) {
+        writeNoticeMute(noticeWithMute(readNoticeMute(), noticeCurrent.sig, noticeCurrent.today));
+      }
+      backdrop.hidden = true;
+      document.body.classList.remove("notice-open");
+      noticeCurrent = null;
+      const back = noticeReturnFocus;
+      noticeReturnFocus = null;
+      if (back && back.focus && document.contains(back)) {
+        try { back.focus({ preventScroll: true }); } catch (_) { try { back.focus(); } catch (_) {} }
+      }
+    }
+
+    (function setupNoticeModal() {
+      const backdrop = document.getElementById("noticeBackdrop");
+      const modal = document.getElementById("noticeModal");
+      const ok = document.getElementById("noticeOk");
+      if (!backdrop || !modal || !ok) return;
+      ok.addEventListener("click", noticeClose);
+      // 어두운 배경을 누르면 닫습니다(모달 안을 누른 것은 무시).
+      backdrop.addEventListener("click", (e) => { if (e.target === backdrop) noticeClose(); });
+      // ESC로 닫고, Tab은 모달 안의 요소(체크 상자 ↔ 확인 버튼)에서만 돌게 합니다.
+      backdrop.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") { e.preventDefault(); noticeClose(); return; }
+        if (e.key !== "Tab") return;
+        const items = Array.prototype.slice.call(
+          modal.querySelectorAll('button, input, [href], [tabindex]:not([tabindex="-1"])')
+        ).filter((el) => !el.disabled && el.offsetParent !== null);
+        if (!items.length) return;
+        const first = items[0];
+        const last = items[items.length - 1];
+        if (!modal.contains(document.activeElement)) { e.preventDefault(); first.focus(); return; }
+        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+      });
+    })();
 
     function saveLiveCache(cond, rows, total, at, fb) {
       try {
@@ -3702,6 +4059,8 @@
       let total = 0;
       let serverDown = false; // 서버가 '모든 조회 경로 실패'를 알려 온 경우
       let fbInfo = null; // 요청한 날짜 대신 직전 경락일 자료를 받은 경우 그 기준
+      let httpStatus = null; // 응답 상태 코드(장애 공지 판별용)
+      let serverJson = null; // 받은 응답 JSON(장애·폴백 공지 판별용)
 
       // 산지를 넣었으면 그 산지의 '모든 시장' 자료를 한 번에 받습니다. 시장 선택은 받은 자료에서
       // 화면으로 거르므로(ingestRows) 시장 칩을 눌러도 다시 묻지 않고 바로 바뀝니다.
@@ -3719,8 +4078,10 @@
           `/api/auction?${params.toString()}`,
           controller ? { signal: controller.signal } : undefined
         );
+        httpStatus = res.status;
         if (res.ok) {
           const json = await res.json();
+          serverJson = json;
           if (json && Array.isArray(json.rows)) {
             rows = json.rows;
             isLive = !json.demo;
@@ -3748,6 +4109,17 @@
         // 화면에서 시장을 거른 경우에는 건수도 그 시장 기준으로 다시 셉니다.
         if (cond.origin && cond.market) total = rows.length;
       }
+
+      // ── 장애·폴백 공지 팝업 ────────────────────────────────
+      // 평소 정상 응답에는 아무것도 띄우지 않고, 실제 장애·폴백·전체 실패가 감지됐을 때만
+      // 닫기 가능한 팝업을 띄웁니다(같은 장애는 세션에 한 번).
+      noticeCheck({
+        httpStatus,
+        networkError: rows === null && !serverDown,
+        json: serverJson,
+        stale: hasShownResult,
+        today: kstTodayIsoClient(),
+      });
 
       // ── 실패(모든 조회 경로 실패 · 통신 실패) ─────────────────
       if (serverDown || rows === null) {

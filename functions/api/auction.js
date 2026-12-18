@@ -423,7 +423,9 @@ async function fetchMafra(dateIso, market, item, apiKey, opts) {
   const skipped = Math.max(0, targets.length - done);
   const markets = { tried: targets.length, ok, failed, skipped };
   if (!ok) return { error: lastError || { kind: "network" }, markets };
-  const out = { items, total: Math.max(total, items.length), partial: failed + skipped > 0, markets, stoppedEmpty, cache: "MISS" };
+  // partial = '시장을 다 돌지 못해 일부 시장 자료가 빠졌다'. 대표 시장이 비어 일부러 멈춘
+  // 경우(stoppedEmpty: 오늘 아직 경락 없음)는 누락이 아니므로 partial로 치지 않습니다(2026-12-19).
+  const out = { items, total: Math.max(total, items.length), partial: !stoppedEmpty && failed + skipped > 0, markets, stoppedEmpty, cache: "MISS" };
 
   // 일부 시장을 건너뛴 결과(partial)는 캐시하지 않습니다. 다음 요청이 그 빈 부분을
   // 캐시에서 그대로 받아 영영 빠진 채로 보이기 때문입니다.
@@ -699,6 +701,7 @@ async function collectDate(dateIso, ctx) {
   let mafraEmpty = false;
   let mafraMarkets = null;
   let mafraCache = "NONE";
+  let mafraStoppedEmpty = false;
 
   // ── 과거 날짜도 '0건이면 다른 경로로' 넘어가게 합니다 (2026-12-07 수정) ──
   // 예전 조건식 `result.failed || (!items.length && market)`은 시장을 고르지 않은(전체)
@@ -757,6 +760,7 @@ async function collectDate(dateIso, ctx) {
       mafraEmpty = !mf.items.length;
       mafraMarkets = mf.markets || null;
       mafraCache = mf.cache || "NONE";
+      mafraStoppedEmpty = !!mf.stoppedEmpty;
     }
   }
 
@@ -766,7 +770,47 @@ async function collectDate(dateIso, ctx) {
     .sort((a, b) => String(b.sbidtime).localeCompare(String(a.sbidtime)));
   const rows = itemRows.filter((r) => !origin || r.sanname.includes(origin));
 
-  return { date: dateIso, result, source, degraded, failed: !!result.failed, itemRows, rows, mafraEmpty, mafraMarkets, mafraCache, routes };
+  // ── 장애·폴백 판별용 요약 (2026-12-19 추가) ────────────────────
+  // 화면이 '정상 수집'과 '실시간 장애 때문에 다른 경로로 받은 자료'를 정확히 구분해
+  // 장애 공지 팝업을 띄울 수 있게, 이 날짜 조회에서 실패한 경로를 따로 정리합니다.
+  //   realtimeFailed : 1차 실시간 경매정보 경로가 실패(서비스 오류·통신 실패·타임아웃)
+  //   originFailed   : 2차 경매원천정보 경로가 실패
+  //   mafraPartial   : 3차(농식품 정산) 경로에서 일부 시장을 받지 못해 빠짐
+  // mode=origin으로 건너뛴 것(skipped)은 실패로 보지 않습니다.
+  const failedRoutes = routes.filter(
+    (r) => r.date === dateIso && r.failed && !(r.error && r.error.kind === "skipped")
+  );
+  const realtimeFailed = failedRoutes.some((r) => r.provider === "realtime");
+  const originFailed = failedRoutes.some((r) => r.provider === "origin");
+  const mafraPartial = source === "mafra" && !!mafraMarkets && (
+    Number(mafraMarkets.failed || 0) > 0 || (!mafraStoppedEmpty && Number(mafraMarkets.skipped || 0) > 0)
+  );
+
+  return { date: dateIso, result, source, degraded, failed: !!result.failed, itemRows, rows, mafraEmpty, mafraMarkets, mafraCache, mafraStoppedEmpty, realtimeFailed, originFailed, mafraPartial, routes };
+}
+
+// 화면이 장애·폴백 상태를 정확히 판별하도록 응답에 덧붙이는 요약(meta).
+// 기존 필드(source·degraded·isFallbackDate·checkedDates)는 그대로 두고 덧붙이기만 합니다.
+function metaOf(fields) {
+  const f = fields || {};
+  const realtimeFailed = !!f.realtimeFailed;
+  const originFailed = !!f.originFailed;
+  return {
+    requestedDate: f.requestedDate || "",
+    resolvedDate: f.resolvedDate || "",
+    source: f.source || "none",
+    dateFallback: !!f.dateFallback,
+    degraded: !!f.degraded,
+    realtimeFailed,
+    originFailed,
+    // 1·2차(실시간·경매원천)가 실패해 다른 경로로 우회했는지
+    primaryFailed: realtimeFailed || originFailed,
+    // 일부 시장 자료가 빠졌는지
+    partial: !!f.partial,
+    markets: f.markets || null,
+    empty: !!f.empty,
+    unavailable: !!f.unavailable,
+  };
 }
 
 export async function onRequest(context) {
@@ -806,9 +850,9 @@ export async function onRequest(context) {
   const cache = edgeCache();
   const keyRequest = cache && request.method === "GET"
     ? cacheKeyRequest(url.origin, "auction", {
-        // 캐시 키 판올림(2026-12-15 품목 표기 변형 매칭). 예전에 0건으로 담긴
-        // '주키니' 응답을 물려받지 않게 합니다.
-        v: "2",
+        // 캐시 키 판올림(2026-12-15 품목 표기 변형 매칭 → 2026-12-19 meta 추가).
+        // meta가 없는 예전 응답을 물려받지 않게 판을 올립니다.
+        v: "3",
         date: requestedDate,
         item,
         market,
@@ -903,7 +947,16 @@ export async function onRequest(context) {
 
       lastAttempt = got;
       routes.push(...got.routes);
-      checkedDates.push({ date: dates[i], source: got.source, failed: got.failed, rows: got.itemRows.length, markets: got.mafraMarkets });
+      checkedDates.push({
+        date: dates[i],
+        source: got.source,
+        failed: got.failed,
+        rows: got.itemRows.length,
+        markets: got.mafraMarkets,
+        realtimeFailed: got.realtimeFailed,
+        originFailed: got.originFailed,
+        partial: got.mafraPartial,
+      });
       if (!got.failed) anyAnswered = true;
 
       // 그 날짜에 그 품목 경락이 있으면 그 날짜로 확정합니다.
@@ -913,11 +966,21 @@ export async function onRequest(context) {
       }
     }
   } catch (err) {
-    return respond({ error: "upstream_failed", retryable: true, detail: String(err), rows: [] }, 502);
+    return respond(
+      {
+        error: "upstream_failed",
+        retryable: true,
+        detail: String(err),
+        meta: metaOf({ requestedDate, source: "none", realtimeFailed: true, originFailed: true, degraded: true, empty: true, unavailable: true }),
+        rows: [],
+      },
+      502
+    );
   }
 
-  const unavailable = () =>
-    respond(
+  const unavailable = () => {
+    const failedRoutes = routes.filter((r) => r.failed && !(r.error && r.error.kind === "skipped"));
+    return respond(
       {
         error: "source_unavailable",
         retryable: true,
@@ -926,18 +989,29 @@ export async function onRequest(context) {
         item,
         market,
         origin,
+        meta: metaOf({
+          requestedDate,
+          source: "none",
+          degraded: true,
+          realtimeFailed: failedRoutes.some((r) => r.provider === "realtime"),
+          originFailed: failedRoutes.some((r) => r.provider === "origin"),
+          empty: true,
+          unavailable: true,
+        }),
         routes,
         checkedDates,
         rows: [],
       },
       503
     );
+  };
 
   // 조회한 날짜가 모두 '원천 장애'였을 때만 지금처럼 장애로 알립니다.
   if (!chosen) {
     if (!anyAnswered) return unavailable();
     // 원천은 정상으로 답했지만 그 기간에 경락이 없었던 경우(휴장 등).
     // 이때는 장애가 아니라 '내역 없음'이 맞으므로 200 + 빈 결과로 돌려줍니다.
+    const la = lastAttempt || {};
     return respond({
       demo: false,
       source: lastAttempt ? lastAttempt.source : "none",
@@ -951,6 +1025,19 @@ export async function onRequest(context) {
       matched: null,
       total: 0,
       truncated: false,
+      partial: !!la.mafraPartial,
+      markets: la.mafraMarkets || null,
+      meta: metaOf({
+        requestedDate,
+        resolvedDate: requestedDate,
+        source: la.source || "none",
+        degraded: true,
+        realtimeFailed: la.realtimeFailed,
+        originFailed: la.originFailed,
+        partial: la.mafraPartial,
+        markets: la.mafraMarkets || null,
+        empty: true,
+      }),
       checkedDates,
       rows: [],
     });
@@ -973,6 +1060,19 @@ export async function onRequest(context) {
     matched: chosen.result.cond,
     total: chosen.result.total,
     truncated: chosen.result.total > rows.length,
+    partial: chosen.mafraPartial,
+    markets: chosen.mafraMarkets || null,
+    meta: metaOf({
+      requestedDate,
+      resolvedDate: chosen.date,
+      source: chosen.source,
+      dateFallback: isFallbackDate,
+      degraded: chosen.degraded,
+      realtimeFailed: chosen.realtimeFailed,
+      originFailed: chosen.originFailed,
+      partial: chosen.mafraPartial,
+      markets: chosen.mafraMarkets || null,
+    }),
     checkedDates,
     rows,
   });
