@@ -571,16 +571,35 @@
       margin-top: 5px;
       line-height: 1.4;
     }
-    /* 요약 카드 위 제목 — 전국 공영도매시장 실시간 시세 (2026-12-18)
-       평균 경락가·최고가·최저가·총 거래 물량 요약 카드가 어떤 시세인지 한 줄로 밝힙니다.
-       조회 결과가 있을 때만 보이고(대기 화면·조회 실패에서는 .hide), 아래 가락시장 카드 제목과
-       같은 크기·굵기로 두되 왼쪽 초록 막대로 요약 카드의 제목임을 구분합니다. */
+    /* ── 전국 공영도매시장 실시간 시세 카드 (2026-12-19) ─────────────
+       아래 가락시장 등급별 시세 카드(.garak-card)와 같은 카드 틀·같은 제목 모양(녹색 세로 막대 +
+       굵은 제목)으로 두 섹션을 나란히 놓고 함께 볼 수 있게 통일했습니다.
+       첫 접속 대기 화면에서는 카드째 숨기고(.hide), 조회를 시작한 뒤에는 장애·지연이어도
+       제목과 카드 틀은 사라지지 않습니다 — 오류 안내(#staleNotice)와 '다시 시도'(#retryBar)도
+       이 카드 안쪽(.stats-panel)에 표시합니다. */
+    .stats-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 0;
+      margin-bottom: 12px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+    }
+    .stats-head {
+      display: flex;
+      align-items: center;
+      min-height: 52px;
+      padding: 10px 14px 11px;
+    }
+    /* 안쪽(.stats-panel)이 펼쳐졌을 때만 머리글 아래 구분선을 긋습니다 —
+       가락시장 카드(.garak-card.open .garak-toggle)와 같은 방식입니다. */
+    .stats-card.open .stats-head { border-bottom: 1px solid var(--border); }
     .stats-title {
       display: flex;
       align-items: center;
       gap: 8px;
-      margin: 0 0 7px;
-      padding: 0 2px;
+      margin: 0;
+      padding: 0;
       font-size: 19px;
       font-weight: 800;
       line-height: 1.3;
@@ -588,7 +607,9 @@
       color: var(--text);
       word-break: keep-all;
     }
-    .stats-title::before {
+    /* 두 시세 섹션(전국·가락) 제목 앞의 녹색 세로 막대 — 같은 모양·크기로 통일합니다. */
+    .stats-title::before,
+    .garak-title-row::before {
       content: "";
       flex: 0 0 auto;
       width: 4px;
@@ -596,6 +617,11 @@
       border-radius: 2px;
       background: var(--primary);
     }
+    .stats-panel { padding: 10px 14px 14px; }
+    .stats-card .stats { margin-bottom: 0; }
+    .stats-card .stale-note { margin: 0 0 10px; }
+    .stats-card .retry-bar { margin: 0 0 10px; }
+    .stats-card .outlier-note { margin: 10px 0 0; }
     /* 요약 카드 바로 위 — 평균·최고·최저가 등급 구분 없는 전체 낙찰 거래 기준임을 알리는 한 줄 안내.
        카드 아래에 두면 폰에서 4번째 카드까지 내려가야 보여서, 가격이 나오는 자리(카드 바로 위)로 옮겼습니다.
        위 여백은 앞에 오는 규격 선택 바(.spec-bar)·검색 영역(.filters)의 아래 여백이 맡고,
@@ -631,6 +657,14 @@
       font-weight: 800;
       letter-spacing: -0.01em;
     }
+    /* 제목 줄 — 왼쪽 녹색 세로 막대(.garak-title-row::before)와 제목을 한 줄로 섭니다.
+       전국 공영도매시장 실시간 시세 제목(.stats-title)과 같은 모양입니다. */
+    .garak-title-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
     .garak-toggle {
       display: flex;
       align-items: center;
@@ -663,6 +697,7 @@
       min-width: 0;
     }
     .garak-when {
+      padding-left: 12px; /* 제목 글자와 같은 자리에서 시작하도록 막대 너비(4px)+간격(8px)만큼 들입니다 */
       font-size: 14px;
       font-weight: 800;
       color: var(--primary);
@@ -1684,9 +1719,15 @@
       .filters { grid-template-columns: 1fr; }
       .stats { grid-template-columns: 1fr; }
       .stat-card { padding: 13px 12px 14px; }
-      /* 요약 카드 위 제목도 폰에서는 가락시장 카드 제목(18px)과 같은 크기로 맞춥니다 */
-      .stats-title { font-size: 18px; gap: 7px; margin-bottom: 6px; }
-      .stats-title::before { width: 4px; height: 17px; }
+      /* 두 시세 카드의 제목·여백을 폰에서도 똑같은 크기로 맞춥니다(전국 카드 제목 = 가락시장 카드 제목 18px) */
+      .stats-card { border-radius: 12px; }
+      .stats-head { padding: 9px 10px 10px; }
+      .stats-title { font-size: 18px; gap: 7px; }
+      .stats-panel { padding: 9px 8px 12px; }
+      .stats-title::before,
+      .garak-title-row::before { width: 4px; height: 17px; }
+      .garak-title-row { gap: 7px; }
+      .garak-when { padding-left: 11px; }
       /* 요약 결과 숫자는 폰에서 가장 크게 — 눈이 침침해도 한눈에 읽히도록 */
       .stat-label { font-size: 15px; }
       .stat-val { font-size: 40px; }
@@ -1855,11 +1896,7 @@
       </div>
     </section>
 
-    <p class="stale-note" id="staleNotice" role="status" aria-live="polite"></p>
     <p class="fallback-note" id="fallbackNotice" role="status" aria-live="polite"></p>
-    <div class="retry-bar" id="retryBar">
-      <button id="retryBtn" class="btn" type="button">다시 시도</button>
-    </div>
 
     <!-- 규격 선택: 조회 결과에 규격이 둘 이상 섞여 있을 때만 나옵니다(하나뿐이면 숨김).
          기본은 '전체'이고, 칩을 누르면 아래 요약 카드와 표가 그 규격만으로 바로 바뀍니다. -->
@@ -1868,38 +1905,52 @@
       <div class="chips" id="specChips"></div>
     </section>
 
-    <!-- 요약 카드 위 제목: 이 카드들이 전국 공영도매시장의 실시간 시세임을 밝힙니다.
-         조회 결과가 있을 때만 보이고, 대기 화면·첫 조회 전·조회 실패에서는 gradeNote와 함께 숨깁니다. -->
-    <h2 class="stats-title hide" id="statsTitle">전국 공영도매시장 실시간 시세</h2>
-    <!-- 요약 카드(평균·최고·최저)는 한국농수산식품유통공사(aT) 공식 실시간 전수 자료로 계산한 값이라,
-         특정 등급(상·특 등)만 따로 내는 다른 앱·시세표와 평균 가격이 다를 수 있다는 점을 함께 밝힙니다.
-         폰에서 4번째 카드 아래까지 내려가지 않아도 평균 경락가와 함께 보이도록 제목 바로 아래, 카드 위에 둡니다. -->
-    <p class="grade-note" id="gradeNote">한국농수산식품유통공사(aT) 공식 실시간 전수자료이며, 특정 등급(상·특 등)만 따로 내는 다른 앱·시세표와 평균 가격이 다를 수 있습니다.</p>
+    <!-- 전국 공영도매시장 실시간 시세 — aT 실시간 전수자료 요약 카드 (2026-12-19)
+         아래 '가락시장 등급별 시세' 카드와 같은 카드 틀·같은 제목(녹색 세로 막대 + 굵은 제목)으로
+         통일한 두 번째 시세 섹션입니다. 첫 접속 대기 화면에서는 카드째 숨기고, 조회를 시작한 뒤에는
+         실패·지연이어도 제목과 카드 틀이 그대로 남습니다. 오류 안내(#staleNotice)와 '다시 시도'
+         버튼(#retryBar)도 검색창 밑이 아니라 이 카드 안쪽(.stats-panel)에 함께 표시합니다. -->
+    <section class="stats-card hide" id="statsCard" aria-labelledby="statsTitle">
+      <div class="stats-head">
+        <h2 class="stats-title" id="statsTitle">전국 공영도매시장 실시간 시세</h2>
+      </div>
+      <div class="stats-panel" id="statsPanel">
+        <!-- 요약 카드(평균·최고·최저)는 한국농수산식품유통공사(aT) 공식 실시간 전수 자료로 계산한 값이라,
+             특정 등급(상·특 등)만 따로 내는 다른 앱·시세표와 평균 가격이 다를 수 있다는 점을 함께 밝힙니다.
+             폰에서 4번째 카드 아래까지 내려가지 않아도 평균 경락가와 함께 보이도록 제목 바로 아래, 카드 위에 둡니다. -->
+        <p class="grade-note" id="gradeNote">한국농수산식품유통공사(aT) 공식 실시간 전수자료이며, 특정 등급(상·특 등)만 따로 내는 다른 앱·시세표와 평균 가격이 다를 수 있습니다.</p>
+        <!-- 통신 실패로 새 값을 못 받았을 때의 안내와 '다시 시도' — 이 카드 안쪽에 표시합니다. -->
+        <p class="stale-note" id="staleNotice" role="status" aria-live="polite"></p>
+        <div class="retry-bar" id="retryBar">
+          <button id="retryBtn" class="btn" type="button">다시 시도</button>
+        </div>
 
-    <section class="stats">
-      <div class="stat-card">
-        <div class="stat-label">평균 경락가</div>
-        <div class="stat-val" id="avgPrice">-</div>
-        <div class="stat-note" id="avgNote">선택 조건 기준</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-label">최고 낙찰가</div>
-        <div class="stat-val" id="maxPrice">-</div>
-        <div class="stat-note" id="maxNote">-</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-label">최저 낙찰가</div>
-        <div class="stat-val" id="minPrice">-</div>
-        <div class="stat-note" id="minNote">-</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-label">조회 건수 / 물량</div>
-        <div class="stat-val" id="totalQty">-</div>
-        <div class="stat-note" id="qtyNote">-</div>
+        <section class="stats">
+          <div class="stat-card">
+            <div class="stat-label">평균 경락가</div>
+            <div class="stat-val" id="avgPrice">-</div>
+            <div class="stat-note" id="avgNote">선택 조건 기준</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">최고 낙찰가</div>
+            <div class="stat-val" id="maxPrice">-</div>
+            <div class="stat-note" id="maxNote">-</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">최저 낙찰가</div>
+            <div class="stat-val" id="minPrice">-</div>
+            <div class="stat-note" id="minNote">-</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">조회 건수 / 물량</div>
+            <div class="stat-val" id="totalQty">-</div>
+            <div class="stat-note" id="qtyNote">-</div>
+          </div>
+        </section>
+
+        <p class="outlier-note" id="outlierNote" role="status" aria-live="polite"></p>
       </div>
     </section>
-
-    <p class="outlier-note" id="outlierNote" role="status" aria-live="polite"></p>
 
     <!-- 가락시장 등급별 시세 — 서울시농수산식품공사(가락시장) 공공데이터(도매시장법인 거래)의
          특·상·보통·하 등급별 평균·최저~최고·전일대비입니다. 위 요약 카드(aT 실시간 전수자료)와는
@@ -1910,7 +1961,7 @@
       <h2 class="garak-title">
         <button type="button" class="garak-toggle" id="garakToggle" aria-expanded="false" aria-controls="garakPanel">
           <span class="garak-toggle-main">
-            <span id="garakTitle">가락시장 등급별 시세</span>
+            <span class="garak-title-row"><span id="garakTitle">가락시장 등급별 시세</span></span>
             <span class="garak-when" id="garakWhen"></span>
           </span>
           <span class="garak-toggle-side">
@@ -2705,6 +2756,30 @@
       if (bar) bar.classList.add("show");
     }
 
+    // '전국 공영도매시장 실시간 시세' 카드(#statsCard)와 그 안쪽(#statsPanel).
+    //   · 카드(제목·틀): 첫 접속 대기 화면에서는 숨기고, 조회를 시작하면 실패·지연이어도 그대로 둡니다.
+    //   · 안쪽(안내·요약 카드·오류 문구·다시 시도): 보여 줄 값이나 안내가 있을 때만 펼칩니다.
+    function showStatsCard() {
+      const card = document.getElementById("statsCard");
+      if (card) card.classList.remove("hide");
+    }
+    function hideStatsCard() {
+      const card = document.getElementById("statsCard");
+      if (card) card.classList.add("hide");
+    }
+    function showStatsPanel() {
+      const card = document.getElementById("statsCard");
+      if (card) card.classList.add("open");
+      const panel = document.getElementById("statsPanel");
+      if (panel) panel.classList.remove("hide");
+    }
+    function hideStatsPanel() {
+      const card = document.getElementById("statsCard");
+      if (card) card.classList.remove("open");
+      const panel = document.getElementById("statsPanel");
+      if (panel) panel.classList.add("hide");
+    }
+
     function hideSourceDown() {
       const bar = document.getElementById("retryBar");
       if (bar) bar.classList.remove("show");
@@ -2721,13 +2796,15 @@
       clearStaleNotice();
       hideSourceDown();
       // 아직 보여 줄 값이 없으면 통계 카드와 표를 감춥니다('-만 늘어놓지 않도록').
+      // 단, '전국 공영도매시장 실시간 시세' 카드의 제목·틀은 조회를 시작한 때부터 보여 둡니다
+      // (장애·지연으로 실패해도 제목이 사라지지 않도록). 보여 줄 값이 없는 동안에는 안쪽만 접어 둡니다.
       if (!lastRows.length) {
         const statsEl = document.querySelector(".stats");
         if (statsEl) statsEl.classList.add("hide");
         const gradeNoteEl = document.getElementById("gradeNote");
         if (gradeNoteEl) gradeNoteEl.classList.add("hide");
-        const statsTitleEl = document.getElementById("statsTitle");
-        if (statsTitleEl) statsTitleEl.classList.add("hide");
+        showStatsCard();
+        hideStatsPanel();
         const tableWrap = document.querySelector(".table-wrap");
         if (tableWrap) tableWrap.style.display = "none";
         const emptyEl = document.getElementById("emptyState");
@@ -2738,10 +2815,13 @@
 
     // 모든 조회 경로가 실패했고 보여 줄 값도 없을 때: 표·통계 카드를 감추고
     // 안내 문구와 '다시 시도'만 남깁니다('-'만 늘어놓지 않도록).
+    // 제목·카드 틀(#statsCard)은 그대로 두고, 안내와 '다시 시도'는 그 카드 안쪽에 보여 줍니다.
     function showSourceDown() {
       setBadge("연결 지연", "stale");
       showStaleNotice(MSG_FAILED);
       showRetry();
+      showStatsCard();
+      showStatsPanel();
       if (lastRows.length) return; // 이미 나온 값이 있으면 표는 그대로 둡니다
       shownFallback = null;
       showFallbackNotice(null);
@@ -2749,8 +2829,6 @@
       if (stats) stats.classList.add("hide");
       const gradeNote = document.getElementById("gradeNote");
       if (gradeNote) gradeNote.classList.add("hide");
-      const statsTitle = document.getElementById("statsTitle");
-      if (statsTitle) statsTitle.classList.add("hide");
       const tableWrap = document.querySelector(".table-wrap");
       if (tableWrap) tableWrap.style.display = "none";
       const emptyEl = document.getElementById("emptyState");
@@ -4245,9 +4323,9 @@
       hideGarak(); // 품목이 비었으면 가락시장 등급별 시세 카드도 감춥니다
 
       hideSourceDown();
-      // 대기 화면에서는 요약 카드 위 제목을 숨깁니다(hideSourceDown이 통계·안내를 다시 보여 주므로 여기서 따로 감춥니다).
-      const statsTitleEl = document.getElementById("statsTitle");
-      if (statsTitleEl) statsTitleEl.classList.add("hide");
+      // 대기 화면에서는 '전국 공영도매시장 실시간 시세' 카드도 통째로 숨깁니다
+      // (hideSourceDown이 안쪽 통계·안내를 다시 보여 주므로 바깥 카드를 따로 감춥니다).
+      hideStatsCard();
       setBadge("조회 대기", "live");
       clearStaleNotice();
       const noteEl = document.getElementById("outlierNote");
@@ -4849,8 +4927,8 @@
       if (statsEl) statsEl.classList.remove("hide");
       const gradeNoteEl = document.getElementById("gradeNote");
       if (gradeNoteEl) gradeNoteEl.classList.remove("hide");
-      const statsTitleEl = document.getElementById("statsTitle");
-      if (statsTitleEl) statsTitleEl.classList.remove("hide");
+      showStatsCard();
+      showStatsPanel();
       lastRows = rows;
       // 마지막으로 고른 규격을 되살립니다 — 품목·산지가 같은 자료이고 그 규격이 아직 있으면
       // 그 규격으로, 새 품목이거나 그 규격이 없어졌으면 '전체'로 시작합니다.
