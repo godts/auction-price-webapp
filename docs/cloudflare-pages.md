@@ -93,6 +93,26 @@ Vercel 백업 경로(`api/auction.js`)에는 `caches`가 없어 자동으로 건
 - 인증키: `MAFRA_OPENAPI_KEY`(농림축산식품 공공데이터포털 **회원 인증키**, 기존 실시간 API와 같은 키).
   「전국 공영도매시장 정산정보」 오픈API를 2026-12-07 신청·자동승인 받았습니다.
 
+### 정산 품목 코드 확장·대량 수집 모드 (2026-12-19)
+
+`하우스 작부달력`의 미연결 작물(고들빼기·고수·냉이·시금치 등)을 연결하려고 `functions/api/history.js`를 넓혔습니다.
+
+- **`ITEM_CODES` 확장**: 23개 품목 → 113개 항목. 정산 자료(Grid_20240625000000000653_1)를 32개 시장·연중 13일 표본으로 실제 조회해 얻은
+  LARGE/MID/SMALL 코드·이름을 기준으로 했습니다(예: 고들빼기 `10/22`, 고수 `10/52`, 냉이 `10/18`, 시금치 `10/08`, 쪽파 `12/03`, 감자 `05/01`).
+  같은 표를 `functions/api/auction.js`에도 넣었습니다.
+- **동적 코드 파라미터**: `/api/history?date=…&item=고들빼기&l=10&m=22[&s=01]`처럼 `l`·`m`·`s`로 코드를 직접 넘길 수 있습니다.
+  `ITEM_CODES`에 없는 품목도 코드를 알면 조회됩니다.
+- **`bulk=1` (수집용 집계 모드)**: `/api/history?bulk=1&date=2026-11-25&page=1&codes=10/22,10/52&mkt=110001,110008`
+  — 시장마다 1000행씩 받아 지정 코드의 kg·원/kg 가중합·상자 합계만 돌려줍니다(`stats`). 응답은 `{date,page,markets:[{code,total,got}],stats}`.
+  **원천 경로의 숫자는 쪽/쪽크기가 아니라 행 번호 범위(START_INDEX/END_INDEX)**입니다(예: `/1/1000` → 1~1000행, `/1001/2000` → 1001~2000행).
+  무료 Workers의 CPU 한도(10ms) 때문에 한 요청에 시장 2곳을 넘기지 말고, 태그는 정규식 대신 `fastTag`(indexOf/slice)로 읽습니다.
+  일부 시장이 빠진 응답(`partial: true`)은 캐시하지 않습니다.
+- **`catalog=1` (점검·코드 확인 모드)**: `/api/history?catalog=1&date=…` — 그날 정산 자료의 LARGE/MID/SMALL 코드와 이름, 행 수를 모아 돌려줍니다.
+- 품목 코드 OpenAPI(`Grid_20240626000000000668_1`)는 지금의 `MAFRA_OPENAPI_KEY`로는 `INFO-100`(인증키 유효하지 않음)이 나와,
+  코드 목록은 위 `catalog=1`로 정산 자료에서 읽었습니다.
+- 수집·집계 결과: `crop-planner-webapp/tools/collect_settle.py`(220일 × 32개 시장) → `aggregate_settle.py` → `data/market-settle.json`(68개 품목).
+  영지버섯·오미자는 표본이 너무 드물어(순별 유효 값 6~7개) 연결하지 않았습니다.
+
 ## 품목 표기 변형 매칭 (2026-12-15)
 
 `functions/api/auction.js`의 `ITEM_VARIANTS` 표가 같은 품목의 여러 표기를 잇습니다.
